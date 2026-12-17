@@ -1,0 +1,491 @@
+import { createHash, randomBytes, randomUUID } from "node:crypto";
+import { z } from "zod";
+import {
+  GetCommand,
+  PutCommand,
+  QueryCommand,
+  DeleteCommand,
+  TransactWriteCommand,
+} from "@aws-sdk/lib-dynamodb";
+import {
+  CreateMultipartUploadCommand,
+  UploadPartCommand,
+  ListPartsCommand,
+  CompleteMultipartUploadCommand,
+  HeadObjectCommand,
+  AbortMultipartUploadCommand,
+} from "@aws-sdk/client-s3";
+import {
+  SFNClient,
+  StartExecutionCommand,
+  GetExecutionHistoryCommand,
+  StopExecutionCommand,
+} from "@aws-sdk/client-sfn";
+import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
+import { RecipeDocSchema, UploadSchema, unit } from "../../src/lib/recipe";
+import {
+  db,
+  s3,
+  bucket,
+  ledger,
+  table,
+  log,
+  signed,
+  clear,
+  readRow,
+  updateRow,
+  type Row,
+} from "./db";
+import { present } from "./presentation";
+import type { Stage } from "../../src/lib/view";
+const states = new SFNClient({}),
+  machine = process.env.MACHINE_ARN!,
+  partSize = 8 * 1024 * 1024;
+const idInput = z.object({ id: z.uuid() });
+const digest = (token: string) =>
+  createHash("sha256").update(token).digest("hex");
+async function transfer(r: Row) {
+  if (r.status !== "UPLOADING" || !r.uploadId)
+    throw Error("This upload is already closed.");
+  const before = await s3.send(
+    new ListPartsCommand({
+      Bucket: bucket,
+      Key: r.videoKey,
+      UploadId: r.uploadId,
+    }),
+  );
+  const urls = await Promise.all(
+    Array.from({ length: Math.ceil(r.bytes / partSize) }, (_, i) =>
+      getSignedUrl(
+        s3,
+        new UploadPartCommand({
+          Bucket: bucket,
+          Key: r.videoKey,
+          UploadId: r.uploadId,
+          PartNumber: i + 1,
+          ContentLength: Math.min(partSize, r.bytes - i * partSize),
+        }),
+        { expiresIn: 1800 },
+      ),
+    ),
+  );
+  return {
+    id: r.id,
+    partSize,
+    urls,
+    done: (before.Parts ?? []).map((p) => ({
+      PartNumber: p.PartNumber,
+      ETag: p.ETag,
+    })),
+  };
+}
+async function launch(r: Row) {
+  if (!r.attempt || !r.executionArn) throw Error("Attempt missing");
+  try {
+    await states.send(
+      new StartExecutionCommand({
+        stateMachineArn: machine,
+        name: r.attempt,
+        input: JSON.stringify({ id: r.id, attempt: r.attempt }),
+      }),
+    );
+  } catch (e) {
+    if (!(e instanceof Error && e.name === "ExecutionAlreadyExists")) throw e;
+  }
+  return { id: r.id, status: "CHECKING" };
+}
+const eventSchema = z.object({
+  fieldName: z.string(),
+  arguments: z.object({ input: z.unknown() }),
+  identity: z.object({ sub: z.string().optional() }).passthrough().nullish(),
+});
+export async function handler(event: unknown) {
+  const ev = eventSchema.parse(event);
+  const op = ev.fieldName;
+  const input =
+    typeof ev.arguments.input === "string"
+      ? JSON.parse(ev.arguments.input)
+      : ev.arguments.input;
+  if (op === "getSharedRecipe") {
+    const { token } = z
+      .object({ token: z.string().regex(/^[\w-]{32}$/) })
+      .parse(input);
+    const hash = digest(token);
+    const mapping = (
+      await db.send(
+        new GetCommand({
+          TableName: ledger,
+          Key: { id: "share:" + hash },
+          ConsistentRead: true,
+        }),
+      )
+    ).Item;
+    const r = mapping ? await readRow(mapping.recipeId) : null;
+    if (!r || r.status !== "READY" || r.shareDigest !== hash)
+      throw Error("This family link is unavailable.");
+    return present(r, true);
+  }
+  const owner = z.string().regex(/^[a-zA-Z0-9-]{1,128}$/).parse(ev.identity?.sub);
+  if (op === "shelf") {
+    let start: Record<string, unknown> | undefined;
+    const list = [];
+    do {
+      const res = await db.send(
+        new QueryCommand({
+          TableName: table,
+          IndexName: "byOwner",
+          KeyConditionExpression: "#o=:o",
+          ExpressionAttributeNames: { "#o": "owner" },
+          ExpressionAttributeValues: { ":o": owner },
+          ScanIndexForward: false,
+          ExclusiveStartKey: start,
+        }),
+      );
+      for (const item of res.Items ?? []) {
+        const r = item as Row;
+        if (r.status !== "DELETING")
+          list.push({
+            id: r.id,
+            title: r.title,
+            cookName: r.cookName,
+            cookRelation: r.cookRelation,
+            status: r.status,
+            createdAt: r.createdAt,
+            hero: r.heroFrameKey ? await signed(r.heroFrameKey) : undefined,
+          });
+      }
+      start = res.LastEvaluatedKey;
+    } while (start);
+    return list;
+  }
+  if (op === "beginUpload") {
+    const v = UploadSchema.parse(input),
+      id = randomUUID(),
+      now = new Date().toISOString(),
+      root = "videos/" + owner + "/" + id + "/",
+      videoKey =
+        root +
+        "original." +
+        (
+          {
+            "video/mp4": "mp4",
+            "video/quicktime": "mov",
+            "video/webm": "webm",
+          } as const
+        )[v.mime];
+    const upload = await s3.send(
+      new CreateMultipartUploadCommand({
+        Bucket: bucket,
+        Key: videoKey,
+        ContentType: v.mime,
+      }),
+    );
+    const r: Row = {
+      id,
+      owner,
+      root,
+      videoKey,
+      uploadId: upload.UploadId,
+      title: v.title || "Family recipe",
+      cookName: v.cookName,
+      cookRelation: v.cookRelation,
+      languages: v.languages,
+      bytes: v.bytes,
+      mime: v.mime,
+      durationSec: v.duration,
+      status: "UPLOADING",
+      revision: 0,
+      createdAt: now,
+      updatedAt: now,
+    };
+    await db.send(
+      new PutCommand({
+        TableName: table,
+        Item: { ...r, consentAt: now },
+        ConditionExpression: "attribute_not_exists(id)",
+      }),
+    );
+    return transfer(r);
+  }
+  const { id } = idInput.parse(input);
+  const r = await readRow(id);
+  if (!r || r.owner !== owner) throw Error("Recipe unavailable.");
+  log.info("Notebook request", { recipeId: id, operation: op });
+  if (op === "resumeUpload") return transfer(r);
+  if (op === "finishUpload") {
+    if (r.status === "UPLOADED") return { id };
+    if (r.status !== "UPLOADING") throw Error("Upload is closed.");
+    const parts = z
+      .object({
+        parts: z
+          .array(
+            z.object({
+              PartNumber: z.number().int().positive(),
+              ETag: z.string().max(100),
+            }),
+          )
+          .min(1)
+          .max(60),
+      })
+      .parse(input).parts;
+    if (
+      parts.length !== Math.ceil(r.bytes / partSize) ||
+      parts.some((p, i) => p.PartNumber !== i + 1)
+    )
+      throw Error("Incomplete upload.");
+    try {
+      await s3.send(
+        new CompleteMultipartUploadCommand({
+          Bucket: bucket,
+          Key: r.videoKey,
+          UploadId: r.uploadId,
+          MultipartUpload: { Parts: parts },
+        }),
+      );
+    } catch (e) {
+      if (!(e instanceof Error && e.name === "NoSuchUpload")) throw e;
+    }
+    const head = await s3.send(
+      new HeadObjectCommand({ Bucket: bucket, Key: r.videoKey }),
+    );
+    if (head.ContentLength !== r.bytes || head.ContentType !== r.mime) {
+      await clear(r.root);
+      await updateRow(
+        id,
+        {
+          status: "REJECTED",
+          failureReason:
+            "The uploaded file does not match its declared size or type.",
+        },
+        "attribute_exists(id)",
+      );
+      throw Error("File did not pass validation.");
+    }
+    await updateRow(id, { status: "UPLOADED" }, "#k0=:old", {
+      ":old": "UPLOADING",
+    });
+    return { id };
+  }
+  if (op === "startProcessing") {
+    if (r.status === "CHECKING") return launch(r);
+    if (r.status === "READY" || r.status === "PROCESSING")
+      return { id, status: r.status };
+    if (!["UPLOADED", "FAILED"].includes(r.status))
+      throw Error("Finish uploading before starting.");
+    const attempt = "recipe-" + randomUUID(),
+      arn = machine.replace(":stateMachine:", ":execution:") + ":" + attempt;
+    const day = new Date().toISOString().slice(0, 10);
+    try {
+      await db.send(
+        new TransactWriteCommand({
+          TransactItems: [
+            {
+              Update: {
+                TableName: table,
+                Key: { id },
+                UpdateExpression: "SET #s=:new,attempt=:a,executionArn=:e",
+                ConditionExpression: "#s=:old",
+                ExpressionAttributeNames: { "#s": "status" },
+                ExpressionAttributeValues: {
+                  ":new": "CHECKING",
+                  ":old": r.status,
+                  ":a": attempt,
+                  ":e": arn,
+                },
+              },
+            },
+            ...[
+              [owner, 3],
+              ["global", Number(process.env.GLOBAL_DAILY_CAP ?? 60)],
+            ].map(([key, limit]) => ({
+              Update: {
+                TableName: ledger,
+                Key: { id: "usage:" + day + ":" + key },
+                UpdateExpression: "ADD #n :one",
+                ConditionExpression: "attribute_not_exists(#n) OR #n < :limit",
+                ExpressionAttributeNames: { "#n": "count" },
+                ExpressionAttributeValues: { ":one": 1, ":limit": limit },
+              },
+            })),
+          ],
+        }),
+      );
+    } catch (e) {
+      const latest = await readRow(id);
+      if (latest?.status === "CHECKING") return launch(latest);
+      if (e instanceof Error && e.name === "TransactionCanceledException")
+        throw Error(
+          "Daily processing limit reached. Try again after midnight UTC.",
+        );
+      throw e;
+    }
+    return launch({ ...r, attempt, executionArn: arn });
+  }
+  if (op === "openRecipe") return present(r, false);
+  if (op === "pipelineStatus") {
+    const stages: Stage[] = [];
+    if (r.executionArn) {
+      let token: string | undefined;
+      const entered = new Map<number, Stage>();
+      do {
+        const res = await states.send(
+          new GetExecutionHistoryCommand({
+            executionArn: r.executionArn,
+            includeExecutionData: false,
+            nextToken: token,
+          }),
+        );
+        for (const e of res.events ?? []) {
+          if (e.stateEnteredEventDetails?.name && e.id) {
+            const stage = {
+              name: e.stateEnteredEventDetails.name,
+              start: e.timestamp!.getTime(),
+            };
+            entered.set(e.id, stage);
+            stages.push(stage);
+          }
+          if (e.stateExitedEventDetails?.name) {
+            const s = stages.findLast(
+              (x) => x.name === e.stateExitedEventDetails?.name && !x.end,
+            );
+            if (s) s.end = e.timestamp!.getTime();
+          }
+        }
+        token = res.nextToken;
+      } while (token);
+    }
+    return { status: r.status, reason: r.failureReason, stages };
+  }
+  if (op === "removeRecipe") {
+    if (r.status !== "DELETING")
+      await updateRow(id, { status: "DELETING" }, "#k0=:previous", {
+        ":previous": r.status,
+      });
+    if (r.executionArn)
+      await states
+        .send(new StopExecutionCommand({ executionArn: r.executionArn }))
+        .catch((e) => {
+          if (
+            e.name !== "ExecutionDoesNotExist" &&
+            e.name !== "ExecutionNotRunning"
+          )
+            throw e;
+        });
+    if (r.status === "UPLOADING" && r.uploadId)
+      await s3
+        .send(
+          new AbortMultipartUploadCommand({
+            Bucket: bucket,
+            Key: r.videoKey,
+            UploadId: r.uploadId,
+          }),
+        )
+        .catch((e) => {
+          if (e.name !== "NoSuchUpload") throw e;
+        });
+    for (const prefix of [
+      r.root,
+      "frames/" + owner + "/" + id + "/",
+      "transcripts/" + owner + "/" + id + "/",
+    ])
+      await clear(prefix);
+    if (r.shareDigest)
+      await db.send(
+        new DeleteCommand({
+          TableName: ledger,
+          Key: { id: "share:" + r.shareDigest },
+        }),
+      );
+    await db.send(new DeleteCommand({ TableName: table, Key: { id } }));
+    return { deleted: true };
+  }
+  if (r.status !== "READY" || !r.doc)
+    throw Error("Recipe is still being prepared.");
+  if (op === "createShareLink" || op === "revokeShareLink") {
+    const token = randomBytes(24).toString("base64url"),
+      hash = op === "createShareLink" ? digest(token) : "";
+    await db.send(
+      new TransactWriteCommand({
+        TransactItems: [
+          {
+            Update: {
+              TableName: table,
+              Key: { id },
+              UpdateExpression: "SET shareDigest=:hash,revision=:next",
+              ConditionExpression: "revision=:prev AND #s=:ready",
+              ExpressionAttributeNames: { "#s": "status" },
+              ExpressionAttributeValues: {
+                ":hash": hash,
+                ":next": r.revision + 1,
+                ":prev": r.revision,
+                ":ready": "READY",
+              },
+            },
+          },
+          ...(hash
+            ? [
+                {
+                  Put: {
+                    TableName: ledger,
+                    Item: { id: "share:" + hash, recipeId: id },
+                  },
+                },
+              ]
+            : []),
+          ...(r.shareDigest
+            ? [
+                {
+                  Delete: {
+                    TableName: ledger,
+                    Key: { id: "share:" + r.shareDigest },
+                  },
+                },
+              ]
+            : []),
+        ],
+      }),
+    );
+    return { token: hash ? token : null };
+  }
+  if (op === "editRecipe") {
+    const v = z
+      .object({
+        revision: z.number().int(),
+        title: z.string().trim().min(1).max(100).optional(),
+        correction: z
+          .object({
+            id: z.string(),
+            value: z.number().positive().max(1e6),
+            unit,
+          })
+          .optional(),
+      })
+      .parse(input);
+    if (v.revision !== r.revision)
+      throw Error("Recipe changed. Reload before saving.");
+    if (v.title) r.doc.title = v.title;
+    if (v.correction) {
+      const i = r.doc.ingredients.find((i) => i.id === v.correction?.id);
+      if (!i) throw Error("Ingredient unavailable");
+      i.confirmed = {
+        value: v.correction.value,
+        unit: v.correction.unit,
+        by: "family",
+        at: new Date().toISOString(),
+      };
+    }
+    await updateRow(
+      id,
+      {
+        doc: RecipeDocSchema.parse(r.doc),
+        title: r.doc.title,
+        revision: r.revision + 1,
+        status: "READY",
+      },
+      "revision=:prev AND #k3 = :ready AND attribute_exists(id)",
+      { ":prev": r.revision, ":ready": "READY" },
+    );
+    return { saved: true };
+  }
+  throw Error("Unsupported operation");
+}

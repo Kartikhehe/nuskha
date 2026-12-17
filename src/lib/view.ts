@@ -1,0 +1,31 @@
+import type { RecipeDoc } from "./recipe";
+export type Card = {
+  id: string;
+  title: string;
+  cookName: string;
+  cookRelation: string;
+  status: string;
+  createdAt: string;
+  hero?: string;
+};
+export type Notebook = {
+  id: string;
+  title: string;
+  cookName: string;
+  cookRelation: string;
+  status: string;
+  revision: number;
+  failureReason?: string;
+  doc?: RecipeDoc;
+  video?: string;
+  captions?: string;
+  images: Record<string, string>;
+  hasShare?: boolean;
+};
+export type Stage = { name: string; start: number; end?: number };
+export type Transfer = {
+  id: string;
+  partSize: number;
+  urls: string[];
+  done: { PartNumber: number; ETag: string }[];
+};

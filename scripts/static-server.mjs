@@ -1,0 +1,44 @@
+import http from "node:http";
+import { open, stat } from "node:fs/promises";
+import path from "node:path";
+import { securityHeaders } from "../next.config.mjs";
+const root = path.resolve("out");
+const mime = {
+  ".html": "text/html; charset=utf-8",
+  ".css": "text/css",
+  ".js": "application/javascript",
+  ".svg": "image/svg+xml",
+  ".json": "application/json",
+  ".txt": "text/plain",
+  ".woff2": "font/woff2",
+  ".jpg": "image/jpeg",
+  ".png": "image/png",
+  ".mp4": "video/mp4",
+  ".webm": "video/webm",
+  ".vtt": "text/vtt",
+};
+const server = http.createServer(async (req, res) => {
+  try {
+    const url = new URL(req.url, "http://localhost");
+    let name = decodeURIComponent(url.pathname);
+    if (/^\/recipe\/[\w-]+\/?$/.test(name)) name = "/recipe/view/";
+    if (/^\/r\/[\w-]+\/?$/.test(name)) name = "/r/view/";
+    let file = path.resolve(root, "." + name);
+    if (file !== root && !file.startsWith(root + path.sep)) throw Error();
+    if ((await stat(file)).isDirectory()) file = path.join(file, "index.html");
+    const handle = await open(file);
+    for (const h of securityHeaders) res.setHeader(h.key, h.value);
+    res.setHeader(
+      "Content-Type",
+      mime[path.extname(file)] ?? "application/octet-stream",
+    );
+    handle
+      .createReadStream()
+      .on("error", () => res.destroy())
+      .pipe(res);
+  } catch {
+    res.writeHead(404);
+    res.end("Page unavailable");
+  }
+});
+server.listen(Number(process.env.PORT ?? 3000), "127.0.0.1");

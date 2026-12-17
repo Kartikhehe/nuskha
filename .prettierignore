@@ -1,0 +1,9 @@
+node_modules
+.next
+out
+.amplify
+amplify_outputs.json
+public/aws-config.json
+package-lock.json
+test-results
+playwright-report

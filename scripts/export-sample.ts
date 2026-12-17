@@ -1,0 +1,95 @@
+import { mkdir, writeFile, rename, mkdtemp, access } from "node:fs/promises";
+import { join } from "node:path";
+import { GetObjectCommand } from "@aws-sdk/client-s3";
+import { RecipeDocSchema } from "../src/lib/recipe";
+import {
+  readRow,
+  frameRoot,
+  bucket,
+  s3,
+  objectText,
+} from "../amplify/functions/db";
+async function main() {
+  const id = process.argv[2];
+  if (!id || !process.argv.includes("--public-release-approved"))
+    throw Error(
+      "Supply a recipe ID and --public-release-approved after confirming permission for public use.",
+    );
+  if (!process.env.RECIPE_TABLE || !bucket)
+    throw Error(
+      "Set RECIPE_TABLE and MEDIA_BUCKET for the selected deployment.",
+    );
+  const row = await readRow(id);
+  if (!row?.doc || row.status !== "READY")
+    throw Error("Select a READY recipe.");
+  const doc = structuredClone(RecipeDocSchema.parse(row.doc));
+  const root = frameRoot(row);
+  const dest = "public/sample";
+  await mkdir("public", { recursive: true });
+  try {
+    await access(dest);
+    throw Error(
+      "A sample already exists. Archive the previous approved release before replacing it.",
+    );
+  } catch (e) {
+    if (!(e instanceof Error && "code" in e && e.code === "ENOENT")) throw e;
+  }
+  const staging = await mkdtemp("public/.sample-");
+  const images: Record<string, string> = {};
+  const map = new Map<string, string>();
+  const copy = async (key: string, name: string) => {
+    const o = await s3.send(new GetObjectCommand({ Bucket: bucket, Key: key }));
+    await writeFile(join(staging, name), await o.Body!.transformToByteArray());
+  };
+  const frame = async (key: string) => {
+    if (!key.startsWith(root)) throw Error("Frame outside recipe");
+    if (map.has(key)) return map.get(key)!;
+    const alias = "cue-" + (map.size + 1);
+    map.set(key, alias);
+    await copy(key, alias + ".jpg");
+    images[alias] = "/sample/" + alias + ".jpg";
+    return alias;
+  };
+  for (const i of doc.ingredients)
+    if (i.estimate.evidenceFrameKey)
+      i.estimate.evidenceFrameKey = await frame(i.estimate.evidenceFrameKey);
+  for (const s of doc.steps)
+    if (s.cue) {
+      s.cue.readyFrameKey = await frame(s.cue.readyFrameKey);
+      if (s.cue.notYetFrameKey)
+        s.cue.notYetFrameKey = await frame(s.cue.notYetFrameKey);
+    }
+  const video =
+    "recording." +
+    ({ "video/mp4": "mp4", "video/webm": "webm", "video/quicktime": "mov" }[
+      row.mime
+    ] ?? "mp4");
+  await copy(row.videoKey, video);
+  await writeFile(
+    join(staging, "captions.vtt"),
+    await objectText(root + "captions.vtt"),
+  );
+  doc.provenance.transcribeJob = "Approved public recording";
+  const packet = {
+    id: "sample",
+    status: "READY",
+    revision: 1,
+    title: row.title,
+    cookName: row.cookName,
+    cookRelation: row.cookRelation,
+    doc,
+    images,
+    video: "/sample/" + video,
+    captions: "/sample/captions.vtt",
+  };
+  await writeFile(
+    join(staging, "recipe.json"),
+    JSON.stringify(packet, null, 2),
+  );
+  await rename(staging, dest);
+  console.info("Approved sample exported with", map.size, "evidence frames.");
+}
+main().catch((e) => {
+  console.error(e.message);
+  process.exitCode = 1;
+});

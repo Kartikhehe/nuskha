@@ -1,0 +1,90 @@
+"use client";
+import { Amplify } from "aws-amplify";
+import { generateClient } from "aws-amplify/api";
+import type { Schema } from "../../amplify/data/resource";
+import { z } from "zod";
+import { RecipeDocSchema } from "./recipe";
+export const cardSchema = z.object({
+  id: z.uuid(),
+  title: z.string(),
+  cookName: z.string(),
+  cookRelation: z.string(),
+  status: z.string(),
+  createdAt: z.string(),
+  hero: z.url().optional(),
+});
+export const bookSchema = z.object({
+  id: z.string(),
+  title: z.string(),
+  cookName: z.string(),
+  cookRelation: z.string(),
+  status: z.string(),
+  revision: z.number(),
+  failureReason: z.string().optional(),
+  doc: RecipeDocSchema.optional(),
+  video: z.string().optional(),
+  captions: z.string().optional(),
+  images: z.record(z.string(), z.string()),
+  hasShare: z.boolean().optional(),
+});
+export const transferSchema = z.object({
+  id: z.uuid(),
+  partSize: z.number().int().positive(),
+  urls: z.array(z.url()),
+  done: z.array(z.object({ PartNumber: z.number(), ETag: z.string() })),
+});
+let init: Promise<void> | undefined;
+export function configure() {
+  if (!init)
+    init = fetch("/aws-config.json", { cache: "no-store" })
+      .then(async (r) => {
+        if (!r.ok)
+          throw Error("The family notebook service is being configured.");
+        const config = await r.json();
+        if (!config.auth?.user_pool_id || !config.data?.url)
+          throw Error("Notebook service unavailable.");
+        Amplify.configure(config);
+      })
+      .catch((e) => {
+        init = undefined;
+        throw e;
+      });
+  return init;
+}
+type Op =
+  | "beginUpload"
+  | "resumeUpload"
+  | "finishUpload"
+  | "startProcessing"
+  | "editRecipe"
+  | "createShareLink"
+  | "revokeShareLink"
+  | "removeRecipe"
+  | "shelf"
+  | "openRecipe"
+  | "pipelineStatus"
+  | "getSharedRecipe";
+export async function request<T>(
+  op: Op,
+  input: object,
+  schema: z.ZodType<T>,
+): Promise<T> {
+  await configure();
+  const client = generateClient<Schema>();
+  const params = { input: JSON.stringify(input) };
+  const opts = { authMode: "userPool" as const };
+  const response =
+    op === "getSharedRecipe"
+      ? await client.queries.getSharedRecipe(params, {
+          authMode: "identityPool",
+        })
+      : op === "shelf" || op === "openRecipe" || op === "pipelineStatus"
+        ? await client.queries[op](params, opts)
+        : await client.mutations[op](params, opts);
+  if (response.errors?.length) throw Error(response.errors[0].message);
+  const raw = response.data;
+  return schema.parse(typeof raw === "string" ? JSON.parse(raw) : raw);
+}
+export function message(e: unknown) {
+  return e instanceof Error ? e.message : "Please try again.";
+}

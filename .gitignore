@@ -1,0 +1,17 @@
+node_modules/
+.next/
+out/
+.amplify/
+amplify_outputs*.json
+.env*
+!.env.example
+demo-assets/*
+!demo-assets/.gitkeep
+eval/private/
+playwright-report/
+test-results/
+*.tsbuildinfo
+.DS_Store
+.aws/
+
+public/aws-config.json

@@ -1,0 +1,185 @@
+import { MediaConvertClient, ProbeCommand } from "@aws-sdk/client-mediaconvert";
+import {
+  GetTranscriptionJobCommand,
+  StartTranscriptionJobCommand,
+  TranscribeClient,
+} from "@aws-sdk/client-transcribe";
+import { z } from "zod";
+import { ActionSchema } from "../../src/lib/kitchen";
+import { RecipeDocSchema } from "../../src/lib/recipe";
+import {
+  readRow,
+  updateRow,
+  objectText,
+  put,
+  frameRoot,
+  rawRoot,
+  bucket,
+  log,
+  clear,
+} from "./db";
+import { ask, video } from "./nova";
+import { measureRecipe } from "./measure";
+const mc = new MediaConvertClient({}),
+  speech = new TranscribeClient({});
+export const timelineSchema = z.object({
+  actions: z.array(ActionSchema).min(1).max(250),
+  visibleIngredients: z.array(z.string()),
+  dishGuess: z.string(),
+});
+export async function handler(event: unknown) {
+  const { id, attempt, op } = z
+    .object({
+      id: z.uuid(),
+      attempt: z.string().regex(/^recipe-[\w-]+$/),
+      op: z.enum([
+        "gate",
+        "watch",
+        "transcribe",
+        "poll",
+        "measure",
+        "publish",
+        "failed",
+      ]),
+    })
+    .parse(event);
+  const r = await readRow(id);
+  if (!r || r.attempt !== attempt || r.status === "DELETING")
+    throw Error("Attempt closed");
+  const guard = "attempt=:a AND attribute_exists(id) AND #k0 <> :deleted";
+  const status = (state: string, extra: Record<string, unknown> = {}) =>
+    updateRow(id, { status: state, ...extra }, guard, {
+      ":a": attempt,
+      ":deleted": "DELETING",
+    });
+  const base = { id, attempt },
+    f = frameRoot(r),
+    raw = rawRoot(r),
+    source = "s3://" + bucket + "/" + r.videoKey;
+  log.info("Kitchen stage", { recipeId: id, op });
+  if (op === "failed") {
+    await status("FAILED", {
+      failureReason:
+        "Processing stopped before the notebook was ready. Check that the clip has audible speech and visible cooking, then retry.",
+    });
+    return base;
+  }
+  if (op === "gate") {
+    const probe = await mc.send(
+      new ProbeCommand({ InputFiles: [{ FileUrl: source }] }),
+    );
+    const c = probe.ProbeResults?.[0]?.Container;
+    let reason = "";
+    if (
+      !c?.Duration ||
+      c.Duration > 600 ||
+      !c.Tracks?.some((t) => t.TrackType === "video") ||
+      !["mp4", "quicktime", "webm", "matroska"].includes(c.Format ?? "")
+    )
+      reason =
+        "Choose a decodable MP4, MOV or WebM cooking video up to ten minutes long.";
+    else if (!c.Tracks.some((t) => t.TrackType === "audio"))
+      reason =
+        "This recording has no audio track. Please include the cook’s commentary.";
+    if (!reason) {
+      const { value } = await ask(
+        z.object({
+          isCooking: z.boolean(),
+          unsafe: z.boolean(),
+          dishGuess: z.string(),
+        }),
+        "Is this a cooking demonstration suitable for a family recipe? Return {isCooking:boolean,unsafe:boolean,dishGuess:string}.",
+        [video(r)],
+        id,
+      );
+      if (!value.isCooking || value.unsafe)
+        reason =
+          "This clip could not be used as a family cooking demonstration.";
+    }
+    if (reason) {
+      await clear(r.root);
+      await status("REJECTED", { failureReason: reason });
+      return { ...base, accepted: false };
+    }
+    await status("PROCESSING", { durationSec: c!.Duration });
+    return {
+      ...base,
+      accepted: true,
+      source,
+      destination: "s3://" + bucket + "/" + f + "kitchen",
+    };
+  }
+  if (op === "watch") {
+    const result = await ask(
+      timelineSchema,
+      "Watch the complete recording in temporal order. Return {actions:[{t:seconds,action:short English description,ingredients:[visible ingredient names],utensil?:string,heat?:string}],visibleIngredients:[string],dishGuess:string}. Include changes in colour or texture. Only record observable actions. Duration is " +
+        r.durationSec +
+        " seconds.",
+      [video(r)],
+      id,
+    );
+    await put(f + "timeline.json", JSON.stringify(result));
+    return base;
+  }
+  if (op === "transcribe") {
+    const args = {
+      TranscriptionJobName: attempt,
+      Media: { MediaFileUri: source },
+      OutputBucketName: bucket,
+      OutputKey: raw + "words.json",
+    };
+    try {
+      await speech.send(
+        new StartTranscriptionJobCommand({
+          ...args,
+          ...(r.languages.length > 1
+            ? {
+                IdentifyMultipleLanguages: true,
+                LanguageOptions: ["hi-IN", "en-IN"],
+              }
+            : { LanguageCode: r.languages[0] as "hi-IN" | "en-IN" }),
+        }),
+      );
+    } catch (e) {
+      if (
+        e instanceof Error &&
+        e.name === "BadRequestException" &&
+        r.languages.length > 1
+      ) {
+        await speech.send(
+          new StartTranscriptionJobCommand({ ...args, LanguageCode: "hi-IN" }),
+        );
+      } else if (!(e instanceof Error && e.name === "ConflictException"))
+        throw e;
+    }
+    return base;
+  }
+  if (op === "poll") {
+    const job = (
+      await speech.send(
+        new GetTranscriptionJobCommand({ TranscriptionJobName: attempt }),
+      )
+    ).TranscriptionJob;
+    if (job?.TranscriptionJobStatus === "FAILED")
+      throw Error("Speech recognition failed");
+    return { status: job?.TranscriptionJobStatus };
+  }
+  if (op === "measure") {
+    await measureRecipe(r);
+    return base;
+  }
+  const doc = RecipeDocSchema.parse(
+    JSON.parse(await objectText(f + "recipe.json")),
+  );
+  const hero =
+    doc.steps.find((s) => s.cue)?.cue?.readyFrameKey ??
+    doc.ingredients.find((i) => i.estimate.evidenceFrameKey)?.estimate
+      .evidenceFrameKey;
+  await status("READY", {
+    doc,
+    title: r.title === "Family recipe" ? doc.title : r.title,
+    heroFrameKey: hero ?? "",
+    revision: r.revision + 1,
+  });
+  return base;
+}
