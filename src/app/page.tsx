@@ -1,4 +1,8 @@
 import Link from "next/link";
+import Image from "next/image";
+import { readFile } from "node:fs/promises";
+import { RecipeDocSchema } from "@/lib/recipe";
+import { z } from "zod";
 import {
   ArrowUpRight,
   ArrowRight,
@@ -8,7 +12,32 @@ import {
   Video,
 } from "lucide-react";
 import { KitchenPrint } from "@/components/KitchenPrint";
-export default function Home() {
+async function samplePreview() {
+  try {
+    const data = z
+      .object({
+        title: z.string(),
+        cookName: z.string(),
+        images: z.record(z.string(), z.string()),
+        doc: RecipeDocSchema,
+      })
+      .parse(JSON.parse(await readFile("public/sample/recipe.json", "utf8")));
+    const cue = (data.doc.steps.find((s) => s.cue?.notYetFrameKey && /blend until/i.test(s.title)) ?? data.doc.steps.find((s) => s.cue?.notYetFrameKey))?.cue;
+    return cue
+      ? {
+          title: data.title,
+          cook: data.cookName,
+          caption: cue.caption,
+          earlier: data.images[cue.notYetFrameKey!],
+          ready: data.images[cue.readyFrameKey],
+        }
+      : undefined;
+  } catch {
+    return undefined;
+  }
+}
+export default async function Home() {
+  const preview = await samplePreview();
   return (
     <>
       <section className="hero">
@@ -35,22 +64,55 @@ export default function Home() {
             </Link>
           </div>
         </div>
-        <figure className="cover">
-          <div className="plate">
-            <div className="plate-top">
-              <span>THE WINTER KITCHEN</span>
-              <span lang="hi">रसोई</span>
+        {preview ? (
+          <figure className="cover real-cover">
+            <div className="plate">
+              <div className="plate-top">
+                <span>FROM THE SAMPLE RECORDING</span>
+                <span lang="hi">रसोई</span>
+              </div>
+              <div className="cover-images">
+                {[
+                  [preview.earlier, "Not yet"],
+                  [preview.ready, "Ready"],
+                ].map(([src, label]) => (
+                  <div key={label}>
+                    <Image
+                      src={src}
+                      alt={label + " · " + preview.title}
+                      width={320}
+                      height={180}
+                    />
+                    <i>{label}</i>
+                  </div>
+                ))}
+              </div>
+              <div className="real-caption">{preview.caption}</div>
             </div>
-            <KitchenPrint />
-            <div className="plate-foot">
-              Gajar ka halwa <span lang="hi">गाजर का हलवा</span>
+            <figcaption>
+              <span className="dot" />
+              {preview.cook}
+              <Link href="/sample">Open recording ↗</Link>
+            </figcaption>
+          </figure>
+        ) : (
+          <figure className="cover">
+            <div className="plate">
+              <div className="plate-top">
+                <span>THE WINTER KITCHEN</span>
+                <span lang="hi">रसोई</span>
+              </div>
+              <KitchenPrint />
+              <div className="plate-foot">
+                Gajar ka halwa <span lang="hi">गाजर का हलवा</span>
+              </div>
             </div>
-          </div>
-          <figcaption>
-            <span className="dot" /> From the family notebook{" "}
-            <span>Fig. 01</span>
-          </figcaption>
-        </figure>
+            <figcaption>
+              <span className="dot" /> From the family notebook{" "}
+              <span>Fig. 01</span>
+            </figcaption>
+          </figure>
+        )}
       </section>
       <section className="process">
         <div className="section-heading">

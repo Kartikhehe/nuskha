@@ -31,6 +31,7 @@ import {
   type Row,
 } from "./db";
 import { ask, modelIds, modelUnavailable } from "./nova";
+import { reviewEvidence, evidenceDraft } from "./evidence";
 export async function measureRecipe(r: Row) {
   const root = frameRoot(r),
     segments = normalizeTranscript(
@@ -56,11 +57,21 @@ export async function measureRecipe(r: Row) {
   const time = z.number().min(0).max(r.durationSec),
     empty = z.object({});
   const models = new Set([watch.modelId]);
-  let looks = 0,
+  const review = await reviewEvidence(r, watch.value.actions, segments, frames);
+  review.models.forEach((id) => models.add(id));
+  const draft = evidenceDraft(r, review, segments, aligned, [...models], 0);
+  let looks = review.calls,
     turns = 0;
   let submitted: RecipeDoc | undefined;
   const viewed = new Set<string>(),
     cues = new Set<string>();
+  for (const o of review.observations) {
+    for (const m of o.measures) viewed.add(m.estimate.evidenceFrameKey);
+    if (o.cue) {
+      cues.add(o.cue.notYetFrameKey);
+      cues.add(o.cue.readyFrameKey);
+    }
+  }
   const tools = [
     tool({
       name: "get_aligned_timeline",
@@ -183,6 +194,12 @@ export async function measureRecipe(r: Row) {
           const parsed = RecipeDocSchema.parse({
             ...data,
             v: 1,
+            speechDetected: segments.length > 0,
+            ...(!segments.length && {
+              servings: 1,
+              batchYieldUnknown: true,
+              totalMinutes: 0,
+            }),
             alignment: {
               matched: aligned.pairs.filter((p) => p.speech).length,
               saidNotSeen: aligned.saidNotSeen.length,
@@ -198,9 +215,25 @@ export async function measureRecipe(r: Row) {
           for (const i of parsed.ingredients) {
             delete i.confirmed;
             const e = i.estimate;
+            const reviewed = review.observations
+              .flatMap((o) => o.measures)
+              .some(
+                (m) =>
+                  m.ingredient.toLowerCase() === i.name.toLowerCase() &&
+                  m.estimate.evidenceFrameKey === e.evidenceFrameKey &&
+                  m.estimate.unit === e.unit &&
+                  m.estimate.low === e.low &&
+                  m.estimate.high === e.high &&
+                  m.estimate.method === e.method,
+              );
+            if (!reviewed)
+              throw Error("Use a reviewed quantity or ask the cook.");
             if (e.evidenceFrameKey && !viewed.has(e.evidenceFrameKey))
               throw Error("Inspect the ingredient frame before citing it.");
-            if (e.method === "visual" && !e.evidenceFrameKey)
+            if (
+              !e.evidenceFrameKey ||
+              (e.method === "spoken" && !segments.length)
+            )
               throw Error("Visual estimate requires inspected evidence.");
           }
           for (const s of parsed.steps) {
@@ -212,6 +245,29 @@ export async function measureRecipe(r: Row) {
                 (s.cue.notYetFrameKey && !cues.has(s.cue.notYetFrameKey)))
             )
               throw Error("Register both cue frames first.");
+          }
+          if (
+            draft.steps.some((s) => s.cue) &&
+            !parsed.steps.some((s) => s.cue)
+          )
+            throw Error(
+              "Include a verified change of state from the reviewed frames.",
+            );
+          if (!segments.length) {
+            for (const s of parsed.steps) delete s.quote;
+            for (const i of parsed.ingredients) delete i.said;
+          }
+          for (const q of draft.puchoDadi) {
+            if (
+              !parsed.puchoDadi.some(
+                (p) => p.t === q.t && p.question === q.question,
+              )
+            ) {
+              parsed.puchoDadi.push({
+                ...q,
+                id: "review-" + parsed.puchoDadi.length,
+              });
+            }
           }
           for (const h of hits) {
             if (
@@ -254,15 +310,21 @@ export async function measureRecipe(r: Row) {
       await agent.invoke(
         "Prepare the recipe for this " +
           r.durationSec +
-          " second recording. Start with the aligned timeline and vague measures. Inspect the corresponding frames and register cues. Submit the validated document.",
+          " second recording. An independent frame review produced this draft: " +
+          JSON.stringify(draft) +
+          ". Use its evidence keys, measures and cue frames. Keep unanswered family questions. No generic quantities are allowed. Start with the aligned timeline and vague measures. Inspect the corresponding frames and register cues. Submit the validated document.",
       );
       break;
     } catch (e) {
       if (submitted) break;
-      if (!modelUnavailable(e)) throw e;
+      if (!modelUnavailable(e)) break;
     }
   }
-  if (!submitted)
-    throw Error("A usable evidence-linked recipe could not be validated.");
+  if (!submitted) {
+    draft.provenance.agentTurns = turns;
+    draft.provenance.models = [...models];
+    draft.speechDetected = segments.length > 0;
+    submitted = draft;
+  }
   await put(root + "recipe.json", JSON.stringify(submitted));
 }

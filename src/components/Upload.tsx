@@ -140,7 +140,10 @@ function UploadForm() {
       );
       localStorage.removeItem(key);
       // The static host resolves each private route to the shared recipe document.
-      window.location.href = new URL("/recipe/" + t.id + "/", window.location.origin).href;
+      window.location.href = new URL(
+        "/recipe/" + t.id,
+        window.location.origin,
+      ).href;
     } catch (e) {
       setError(message(e));
     } finally {

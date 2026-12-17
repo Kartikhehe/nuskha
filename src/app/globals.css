@@ -664,7 +664,58 @@ blockquote {
   }
 }
 
-@media(min-width:761px){.hero h1{font-size:clamp(50px,5.2vw,78px)}}
-.hero h1 em{white-space:nowrap}
+@media (min-width: 761px) {
+  .hero h1 {
+    font-size: clamp(50px, 5.2vw, 78px);
+  }
+}
+.hero h1 em {
+  white-space: nowrap;
+}
 
-.flow-figure{margin:30px 0 38px;background:#f2eadb;border:1px solid var(--line);border-radius:7px;padding:16px}.flow-figure svg{display:block;width:100%}.flow-figure figcaption{font-size:13px;color:var(--muted)}.service-table{border-collapse:collapse;width:100%;margin:20px 0}.service-table th,.service-table td{text-align:left;border-bottom:1px solid var(--line);padding:13px 8px 13px 0;vertical-align:top}.service-table thead{color:var(--muted);font-size:12px}.service-table tbody th{width:35%}
+.flow-figure {
+  margin: 30px 0 38px;
+  background: #f2eadb;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  padding: 16px;
+}
+.flow-figure svg {
+  display: block;
+  width: 100%;
+}
+.flow-figure figcaption {
+  font-size: 13px;
+  color: var(--muted);
+}
+.service-table {
+  border-collapse: collapse;
+  width: 100%;
+  margin: 20px 0;
+}
+.service-table th,
+.service-table td {
+  text-align: left;
+  border-bottom: 1px solid var(--line);
+  padding: 13px 8px 13px 0;
+  vertical-align: top;
+}
+.service-table thead {
+  color: var(--muted);
+  font-size: 12px;
+}
+.service-table tbody th {
+  width: 35%;
+}
+.sample-credit {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 5px 12px;
+  border-bottom: 1px solid var(--line);
+  padding: 10px 0 16px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.real-cover .plate{padding:24px}.cover-images{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:28px 0 20px}.cover-images div{padding:7px;background:#fff9e9;color:#423629;transform:rotate(-3deg);box-shadow:0 3px 9px #152a1733}.cover-images div+div{transform:rotate(2deg) translateY(8px)}.cover-images img{width:100%;height:auto;aspect-ratio:1.2;object-fit:cover}.cover-images i{display:block;font:italic 17px var(--display);padding:6px 3px 1px}.real-caption{font:400 20px/1.35 var(--display);border-top:1px solid #c0c6b477;padding-top:15px}.real-cover figcaption a{margin-left:auto;font:600 12px var(--ui)}

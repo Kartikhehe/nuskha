@@ -18,3 +18,5 @@ public/aws-config.json
 
 .handoff/
 public/.sample-*/
+.sample-export-*/
+.sample-release-lock/

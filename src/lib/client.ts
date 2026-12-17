@@ -26,6 +26,16 @@ export const bookSchema = z.object({
   captions: z.string().optional(),
   images: z.record(z.string(), z.string()),
   hasShare: z.boolean().optional(),
+  credit: z
+    .object({
+      creator: z.string(),
+      work: z.string(),
+      source: z.url({ protocol: /^https$/ }),
+      license: z.string(),
+      licenseUrl: z.url({ protocol: /^https$/ }),
+      changes: z.string(),
+    })
+    .optional(),
 });
 export const transferSchema = z.object({
   id: z.uuid(),

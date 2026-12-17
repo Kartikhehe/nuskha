@@ -7,11 +7,11 @@ Initial audit, 17 December 2026. Status refers to evidence available at the chec
 | 1. Authentication | Partial | Cognito hosted sign-in succeeded using a disposable account. Browser smoke protects /upload. Inbox delivery, reset and end-user verification still need live coverage. |
 | 2. Upload | Partial | Real multipart begin, PUT, complete and start succeeded through AppSync. File size, MIME, consent and server-side duration checks exist. Verify browser interruption/resume, cancellation and negative boundary cases. |
 | 3. Processing | Partial | Standard execution reached admission, parallel transcription, capture, watching, measuring and publication. Validate signed-in replay and recovery on the current deployed UI. |
-| 4. Recipe | Partial | First real recipe had ingredients and steps but lacked evidence frames. Revised worker performs frame review. Test restart, editing, safe sharing and deletion on refreshed run. |
-| 5. Cook Mode | Partial | Playwright keyboard navigation passed on an isolated fixture. Check the deployed recipe, timer and mobile playback. |
+| 4. Recipe | Partial | Second real run reached READY with 6 steps and 9 frame references. Public editorial review removed generic quantities. Owner editing, deletion and recovery still require live evidence. |
+| 5. Cook Mode | Partial | Signed-out Playwright opened Cook Mode on the actual hosted sample and advanced to the second step. Timers still require a timed family step. |
 | 6. Sharing | Partial | Hashed random capability, owner mutations, five-minute signed frames and revocation exist. Verify guest opening, expiry, access denial and rejection after revocation. |
-| 7. Shelf | Partial | Hosted sign-in works. Corrected missing DynamoDB secondary-index Query permission. Verify new and populated households. |
-| 8. Public sample | Partial | Licensed recording approved, first run exported locally. Publish verified replacement with real evidence, captions status and credits. Family recording pending. |
+| 7. Shelf | Partial | Hosted sign-in works. Corrected DynamoDB index permission. The owner query returned two recordings and the READY packet. Empty-family UI remains to verify. |
+| 8. Public sample | Partial | Live /sample/ loads its credited video, cue frames, visible apple-chunk estimate and four bilingual questions. Signed-out browser test passed. Actual spoken family recording pending. |
 | 9. Architecture | Partial | /how-it-works works on hosted URL. SVG and service table were added locally. Refresh deployment and screenshot. |
 | 10. States | Partial | Loading, failure, retry and empty states exist in the main product. Exercise expired/unknown links, IAM errors, missing media and processing deadlines end to end. |
 

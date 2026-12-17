@@ -99,7 +99,7 @@ const eventSchema = z.object({
   arguments: z.object({ input: z.unknown() }),
   identity: z.object({ sub: z.string().optional() }).passthrough().nullish(),
 });
-export async function handler(event: unknown) {
+async function handleRequest(event: unknown) {
   const ev = eventSchema.parse(event);
   const op = ev.fieldName;
   const input =
@@ -125,7 +125,10 @@ export async function handler(event: unknown) {
       throw Error("This family link is unavailable.");
     return present(r, true);
   }
-  const owner = z.string().regex(/^[a-zA-Z0-9-]{1,128}$/).parse(ev.identity?.sub);
+  const owner = z
+    .string()
+    .regex(/^[a-zA-Z0-9-]{1,128}$/)
+    .parse(ev.identity?.sub);
   if (op === "shelf") {
     let start: Record<string, unknown> | undefined;
     const list = [];
@@ -488,4 +491,24 @@ export async function handler(event: unknown) {
     return { saved: true };
   }
   throw Error("Unsupported operation");
+}
+
+export async function handler(event: unknown) {
+  try {
+    return await handleRequest(event);
+  } catch (error) {
+    if (error instanceof z.ZodError)
+      throw Error(
+        "Some notebook details were invalid. Check the fields and try again.",
+      );
+    if (error instanceof Error && "$metadata" in error) {
+      log.error("AWS request failed", { serviceError: error.name });
+      if (error.name === "ConditionalCheckFailedException")
+        throw Error("This recipe changed. Reload and try again.");
+      throw Error(
+        "The notebook service could not finish this request. Please retry.",
+      );
+    }
+    throw error;
+  }
 }

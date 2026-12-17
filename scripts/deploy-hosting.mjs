@@ -23,11 +23,13 @@ const aws = (...args) =>
       { encoding: "utf8" },
     ),
   );
-const rules = ["recipe", "r"].map((prefix) => ({
-  source: "/" + prefix + "/<key>",
-  target: "/" + prefix + "/view/index.html",
-  status: "200",
-}));
+const rules = ["recipe", "r"].flatMap((prefix) =>
+  ["/<key>/", "/<key>"].map((suffix) => ({
+    source: "/" + prefix + suffix,
+    target: "/" + prefix + "/view/index.html",
+    status: "200",
+  })),
+);
 const headers =
   "customHeaders:\n  - pattern: '**/*'\n    headers:\n" +
   securityHeaders

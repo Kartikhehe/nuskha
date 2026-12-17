@@ -1,3 +1,5 @@
+import { Metrics, MetricUnit } from "@aws-lambda-powertools/metrics";
+import { Tracer } from "@aws-lambda-powertools/tracer";
 import { MediaConvertClient, ProbeCommand } from "@aws-sdk/client-mediaconvert";
 import {
   GetTranscriptionJobCommand,
@@ -27,7 +29,7 @@ export const timelineSchema = z.object({
   visibleIngredients: z.array(z.string()),
   dishGuess: z.string(),
 });
-export async function handler(event: unknown) {
+async function processStage(event: unknown) {
   const { id, attempt, op } = z
     .object({
       id: z.uuid(),
@@ -182,4 +184,29 @@ export async function handler(event: unknown) {
     revision: r.revision + 1,
   });
   return base;
+}
+
+const metrics = new Metrics({
+  namespace: "Nuskha",
+  serviceName: "KitchenPipeline",
+});
+const tracer = new Tracer({ serviceName: "KitchenPipeline" });
+export async function handler(event: unknown) {
+  const stage = z.object({ op: z.string().max(32), id: z.uuid() }).parse(event);
+  const started = Date.now();
+  metrics.addDimension("Stage", stage.op);
+  tracer.putAnnotation("recipeId", stage.id);
+  try {
+    return await processStage(event);
+  } catch (error) {
+    metrics.addMetric("StageErrors", MetricUnit.Count, 1);
+    throw error;
+  } finally {
+    metrics.addMetric(
+      "StageDuration",
+      MetricUnit.Milliseconds,
+      Date.now() - started,
+    );
+    metrics.publishStoredMetrics();
+  }
 }

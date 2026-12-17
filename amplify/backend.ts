@@ -4,6 +4,7 @@ import {
   Duration,
   ArnFormat,
   aws_iam as iam,
+  aws_lambda as lambda,
   aws_dynamodb as ddb,
   aws_s3 as s3,
   aws_stepfunctions as sf,
@@ -65,7 +66,19 @@ for (const prefix of ["videos/*", "frames/*", "transcripts/*"]) {
   bucket.grantReadWrite(b.api.resources.lambda, prefix);
   bucket.grantReadWrite(b.worker.resources.lambda, prefix);
 }
-add(b.api.resources.lambda, ["dynamodb:Query"], [recipe.tableArn + "/index/byOwner"]);
+add(
+  b.api.resources.lambda,
+  ["dynamodb:Query"],
+  [recipe.tableArn + "/index/byOwner"],
+);
+const workerResource = b.worker.resources.lambda.node
+  .defaultChild as lambda.CfnFunction;
+workerResource.tracingConfig = { mode: "Active" };
+add(
+  b.worker.resources.lambda,
+  ["xray:PutTraceSegments", "xray:PutTelemetryRecords"],
+  ["*"],
+);
 const models =
   process.env.NOVA_MODEL_IDS ??
   "global.amazon.nova-2-lite-v1:0,us.amazon.nova-2-lite-v1:0,us.amazon.nova-pro-v1:0";

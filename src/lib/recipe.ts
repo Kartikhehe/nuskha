@@ -60,6 +60,9 @@ export const RecipeDocSchema = z
     servings: z.number().int().min(1).max(100),
     totalMinutes: z.number().nonnegative(),
     summary: line,
+    needsReview: z.boolean().optional(),
+    batchYieldUnknown: z.boolean().optional(),
+    speechDetected: z.boolean().optional(),
     ingredients: z.array(ingredient).max(80),
     steps: z.array(step).min(1).max(100),
     puchoDadi: z

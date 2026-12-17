@@ -134,6 +134,7 @@ export function Reader({
     <video
       ref={player}
       controls
+      crossOrigin="anonymous"
       preload="metadata"
       playsInline
       src={book.video}
@@ -193,6 +194,22 @@ export function Reader({
     );
   return (
     <>
+      {book.credit && (
+        <aside className="sample-credit">
+          <strong>Public sample recording</strong>
+          <span>
+            {book.credit.work} by {book.credit.creator}. {book.credit.changes}
+          </span>
+          <a href={book.credit.source}>Original video</a>
+          <a href={book.credit.licenseUrl}>{book.credit.license}</a>
+        </aside>
+      )}
+      {doc.needsReview && (
+        <p className="panel">
+          Some parts need a family check. Verified frames and open questions are
+          included below.
+        </p>
+      )}
       <header className="reader-title">
         <p className="eyebrow">
           <i /> FROM {book.cookName.toUpperCase()}’S KITCHEN
@@ -223,28 +240,44 @@ export function Reader({
       <div className="notebook">
         <aside>
           <h2>The recording</h2>
+          {doc.speechDetected === false && (
+            <p className="muted">
+              No spoken instructions were detected. These steps use visual
+              evidence.
+            </p>
+          )}
           {!cook && video}
           {!book.video && <p>Shared recipe and selected evidence frames.</p>}
           <h2>Ingredients</h2>
-          <div className="row">
-            <button
-              aria-label="Fewer servings"
-              className="secondary"
-              disabled={servings <= 1}
-              onClick={() => setServings((s) => s - 1)}
-            >
-              <Minus size={14} />
-            </button>
-            <span>{servings} servings</span>
-            <button
-              aria-label="More servings"
-              className="secondary"
-              disabled={servings >= 100}
-              onClick={() => setServings((s) => s + 1)}
-            >
-              <Plus size={14} />
-            </button>
-          </div>
+          {doc.batchYieldUnknown ? (
+            <p className="muted">
+              Amounts refer to the recorded batch. Serving yield needs a family
+              check.
+            </p>
+          ) : (
+            <div className="row">
+              <button
+                aria-label="Fewer servings"
+                className="secondary"
+                disabled={servings <= 1}
+                onClick={() => setServings((s) => s - 1)}
+              >
+                <Minus size={14} />
+              </button>
+              <span>{servings} servings</span>
+              <button
+                aria-label="More servings"
+                className="secondary"
+                disabled={servings >= 100}
+                onClick={() => setServings((s) => s + 1)}
+              >
+                <Plus size={14} />
+              </button>
+            </div>
+          )}
+          {!doc.ingredients.length && (
+            <p>Open the family questions below to check quantities.</p>
+          )}
           {doc.ingredients.map((i) => {
             const e = i.estimate,
               c = i.confirmed,

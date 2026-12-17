@@ -114,3 +114,24 @@ test("private uploads require sign-in", async ({ page }) => {
     0,
   );
 });
+
+test("the released sample loads its credited recording, real frames and open questions", async ({
+  page,
+}) => {
+  await page.goto("/sample/");
+  const credit = page.locator(".sample-credit");
+  await expect(
+    credit.getByRole("link", { name: "Original video" }),
+  ).toBeVisible();
+  await expect(page.locator("video")).toHaveAttribute("src", /\/sample\//);
+  await page.locator("details.ingredient summary").first().click();
+  const image = page.locator("details.ingredient[open] img").first();
+  await expect
+    .poll(() => image.evaluate((el: HTMLImageElement) => el.naturalWidth))
+    .toBeGreaterThan(0);
+  await expect(page.getByRole("heading", { name: /^Pucho / })).toBeVisible();
+  await page.getByRole("button", { name: "Start Cook Mode" }).click();
+  await expect(page.getByRole("dialog", { name: "Cook Mode" })).toBeVisible();
+  await page.getByRole("button", { name: "Next step" }).click();
+  await expect(page.getByRole("dialog")).toContainText("STEP 2");
+});

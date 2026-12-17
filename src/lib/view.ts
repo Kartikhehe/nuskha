@@ -21,6 +21,14 @@ export type Notebook = {
   captions?: string;
   images: Record<string, string>;
   hasShare?: boolean;
+  credit?: {
+    creator: string;
+    work: string;
+    source: string;
+    license: string;
+    licenseUrl: string;
+    changes: string;
+  };
 };
 export type Stage = { name: string; start: number; end?: number };
 export type Transfer = {

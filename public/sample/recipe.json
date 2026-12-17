@@ -1,0 +1,175 @@
+{
+  "credit": {
+    "creator": "The Daily Vitamin",
+    "work": "Beet Carrot Apple Ginger Juice",
+    "source": "https://commons.wikimedia.org/wiki/File:Beet_Carrot_Apple_Ginger_Juice.webm",
+    "license": "CC BY 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/3.0/",
+    "changes": "Resized and transcoded. Nuskha extracted the frames and drafted the recipe. The published steps and quantity questions were checked against the recording."
+  },
+  "id": "sample",
+  "status": "READY",
+  "revision": 1,
+  "title": "Beet, carrot, apple and ginger juice",
+  "cookName": "The Daily Vitamin",
+  "cookRelation": "Cook",
+  "doc": {
+    "v": 1,
+    "title": "Beet, carrot, apple and ginger juice",
+    "servings": 1,
+    "totalMinutes": 0,
+    "summary": "Follow the ingredient board from water to ginger, then watch the pieces turn into a smooth red drink. The cook shows the order, but most amounts are out of view.",
+    "needsReview": true,
+    "batchYieldUnknown": true,
+    "speechDetected": false,
+    "ingredients": [
+      {
+        "id": "ingredient-2",
+        "name": "Visible apple chunks",
+        "estimate": {
+          "low": 2,
+          "high": 3,
+          "unit": "piece",
+          "confidence": "low",
+          "method": "visual",
+          "evidenceT": 18,
+          "evidenceFrameKey": "cue-2",
+          "reasoning": "At 0:18, two or three pale apple pieces can be distinguished above the carrots. Other pieces could be hidden. This is a count of visible chunks."
+        }
+      }
+    ],
+    "steps": [
+      {
+        "id": "step-1",
+        "order": 1,
+        "title": "Start with water",
+        "instruction": "Remove the lid and pour water into the blender jug.",
+        "tStart": 7,
+        "tEnd": 11,
+        "ingredientIds": []
+      },
+      {
+        "id": "step-2",
+        "order": 2,
+        "title": "Add beet and carrots",
+        "instruction": "Add the dark beet pieces, followed by the orange carrot pieces. Follow the green dot beside the ingredient names on the board.",
+        "tStart": 11,
+        "tEnd": 16,
+        "ingredientIds": []
+      },
+      {
+        "id": "step-3",
+        "order": 3,
+        "title": "Add the apple",
+        "instruction": "Drop the apple pieces on top of the beet and carrots.",
+        "tStart": 16,
+        "tEnd": 18,
+        "ingredientIds": [
+          "ingredient-2"
+        ],
+        "cue": {
+          "caption": "Apples are added to the blender.",
+          "notYetFrameKey": "cue-5",
+          "readyFrameKey": "cue-2",
+          "t": 18
+        }
+      },
+      {
+        "id": "step-4",
+        "order": 4,
+        "title": "Finish loading the jug",
+        "instruction": "Follow the board as the cook adds lemon and ginger, then puts the lid on.",
+        "tStart": 18,
+        "tEnd": 25,
+        "ingredientIds": []
+      },
+      {
+        "id": "step-5",
+        "order": 5,
+        "title": "Blend until smooth",
+        "instruction": "Watch the pieces disappear and the liquid turn an even red.",
+        "tStart": 25,
+        "tEnd": 42,
+        "ingredientIds": [],
+        "cue": {
+          "caption": "The blender is turned on and the ingredients are blended into a red juice.",
+          "notYetFrameKey": "cue-7",
+          "readyFrameKey": "cue-6",
+          "t": 31
+        }
+      },
+      {
+        "id": "step-6",
+        "order": 6,
+        "title": "Pour into a glass",
+        "instruction": "Lift the jug and pour the red juice into the glass.",
+        "tStart": 42,
+        "tEnd": 65,
+        "ingredientIds": [],
+        "cue": {
+          "caption": "The blender contains a thick red mixture which is then poured into a glass.",
+          "notYetFrameKey": "cue-9",
+          "readyFrameKey": "cue-8",
+          "t": 58
+        }
+      }
+    ],
+    "puchoDadi": [
+      {
+        "id": "q-0",
+        "t": 9,
+        "kind": "unmeasurable",
+        "question": "How much water went into the blender?",
+        "questionHi": "मिक्सर में कितना पानी डाला था?",
+        "why": "The board names the ingredient. Its full quantity cannot be read from the recording."
+      },
+      {
+        "id": "q-1",
+        "t": 12,
+        "kind": "unmeasurable",
+        "question": "How much beet and carrot did you use?",
+        "questionHi": "चुकंदर और गाजर कितनी ली थी?",
+        "why": "The board names the ingredient. Its full quantity cannot be read from the recording."
+      },
+      {
+        "id": "q-2",
+        "t": 17,
+        "kind": "unmeasurable",
+        "question": "How much whole apple did those pieces come from?",
+        "questionHi": "इन टुकड़ों के लिए कितना सेब लिया था?",
+        "why": "The board names the ingredient. Its full quantity cannot be read from the recording."
+      },
+      {
+        "id": "q-3",
+        "t": 20,
+        "kind": "unmeasurable",
+        "question": "How much lemon and ginger did you add?",
+        "questionHi": "नींबू और अदरक कितनी डाली थी?",
+        "why": "The board names the ingredient. Its full quantity cannot be read from the recording."
+      }
+    ],
+    "alignment": {
+      "matched": 0,
+      "saidNotSeen": 0,
+      "seenNotSaid": 8
+    },
+    "provenance": {
+      "transcribeJob": "Approved public recording",
+      "models": [
+        "global.amazon.nova-2-lite-v1:0"
+      ],
+      "agentTurns": 18,
+      "generatedAt": "2026-12-17T13:34:46.603Z"
+    }
+  },
+  "images": {
+    "cue-2": "/sample/cue-2.jpg",
+    "cue-5": "/sample/cue-5.jpg",
+    "cue-6": "/sample/cue-6.jpg",
+    "cue-7": "/sample/cue-7.jpg",
+    "cue-8": "/sample/cue-8.jpg",
+    "cue-9": "/sample/cue-9.jpg"
+  },
+  "video": "/sample/recording.mp4",
+  "captions": "/sample/captions.vtt"
+}
