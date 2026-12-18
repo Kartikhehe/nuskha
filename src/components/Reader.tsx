@@ -109,6 +109,14 @@ export function Reader({
       }
       playsInline
       src={book.video}
+      onLoadedMetadata={(e) => {
+        // A printed cookbook QR code opens the recipe at a moment: #t=95
+        const t = Number(/^#t=(\d+(?:\.\d+)?)$/.exec(location.hash)?.[1]);
+        if (!Number.isFinite(t) || t <= 0) return;
+        e.currentTarget.currentTime = t;
+        setPlayhead(t);
+        e.currentTarget.scrollIntoView({ block: "center" });
+      }}
       onTimeUpdate={() => {
         const v = player.current;
         if (v) setPlayhead(v.currentTime);

@@ -36,6 +36,11 @@ rules.unshift(
     target: "/app/r/view/timeline/index.html",
     status: "200",
   })),
+  ...["/app/family/<key>/book/", "/app/family/<key>/book"].map((source) => ({
+    source,
+    target: "/app/family/view/book/index.html",
+    status: "200",
+  })),
   ...["/app/family/<key>/dictionary/", "/app/family/<key>/dictionary"].map(
     (source) => ({
       source,

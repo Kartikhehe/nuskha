@@ -322,6 +322,14 @@ function FamilySpace() {
                 Open the family measuring dictionary
               </Link>
             )}
+            {features.cookbook && (
+              <Link
+                className="text-link"
+                href={"/app/family/" + family.id + "/book"}
+              >
+                Print the family cookbook
+              </Link>
+            )}
           </section>
           {features.andaaz && (
             <KitchenKit

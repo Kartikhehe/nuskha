@@ -28,6 +28,8 @@ const server = http.createServer(async (req, res) => {
     if (/^\/app\/r\/[\w-]+\/timeline\/?$/.test(name))
       name = "/app/r/view/timeline/";
     if (/^\/pucho\/[\w-]+\/?$/.test(name)) name = "/pucho/view/";
+    if (/^\/app\/family\/[\w-]+\/book\/?$/.test(name))
+      name = "/app/family/view/book/";
     if (/^\/app\/family\/[\w-]+\/dictionary\/?$/.test(name))
       name = "/app/family/view/dictionary/";
     let file = path.resolve(root, "." + name);
@@ -39,8 +41,30 @@ const server = http.createServer(async (req, res) => {
       "Content-Type",
       mime[path.extname(file)] ?? "application/octet-stream",
     );
+    // Byte ranges, so video can seek as it does behind CloudFront.
+    const size = (await handle.stat()).size;
+    const range = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range ?? "");
+    let start = 0,
+      end = size - 1;
+    res.setHeader("Accept-Ranges", "bytes");
+    if (range && (range[1] || range[2])) {
+      start = range[1]
+        ? Number(range[1])
+        : Math.max(0, size - Number(range[2]));
+      end = range[1] && range[2] ? Math.min(Number(range[2]), size - 1) : end;
+      if (start > end || start >= size) {
+        await handle.close();
+        res.writeHead(416, { "Content-Range": "bytes */" + size });
+        res.end();
+        return;
+      }
+      res.writeHead(206, {
+        "Content-Range": "bytes " + start + "-" + end + "/" + size,
+        "Content-Length": end - start + 1,
+      });
+    } else res.setHeader("Content-Length", size);
     handle
-      .createReadStream()
+      .createReadStream({ start, end })
       .on("error", () => res.destroy())
       .pipe(res);
   } catch {

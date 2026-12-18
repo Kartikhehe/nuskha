@@ -54,6 +54,16 @@ try {
   await page.getByRole("button", { name: "Start Cook Mode" }).click();
   await page.getByRole("dialog").waitFor();
   await shot("09-cook-mode-mobile");
+  await page.keyboard.press("Escape");
+  await page.setViewportSize(desktop);
+  await go("/sample/book/");
+  await page.locator("img.qr").last().waitFor();
+  await page.waitForTimeout(300);
+  // The method page: ready photos and a QR code into the video on each step.
+  await page
+    .locator(".book-page")
+    .nth(2)
+    .screenshot({ path: join(dir, "18-cookbook-print.png") });
   const night = await browser.newPage({ viewport: desktop });
   await night.addInitScript(() =>
     localStorage.setItem(
