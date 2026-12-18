@@ -5,6 +5,8 @@ import { AuthGate } from "@/components/AuthGate";
 import { familyDetail, familyInfo, roleSchema } from "@/lib/family";
 import { request, message } from "@/lib/client";
 import { features } from "@/config/features";
+import { KitchenKit } from "@/components/KitchenKit";
+import Link from "next/link";
 type Family = z.infer<typeof familyDetail>;
 function FamilySpace() {
   const [list, setList] = useState<z.infer<typeof familyInfo>[]>([]),
@@ -312,7 +314,34 @@ function FamilySpace() {
                 </button>
               </form>
             )}
+            {features.andaaz && family.cooks.length > 0 && (
+              <Link
+                className="text-link"
+                href={"/app/family/" + family.id + "/dictionary"}
+              >
+                Open the family measuring dictionary
+              </Link>
+            )}
           </section>
+          {features.andaaz && (
+            <KitchenKit
+              key={family.id}
+              kit={family.kit}
+              editable={family.role !== "viewer"}
+              busy={busy}
+              save={(kit) =>
+                run(async () => {
+                  await request(
+                    "saveKit",
+                    { familyId: selected, kit },
+                    z.object({ saved: z.boolean() }),
+                  );
+                  await reload(selected);
+                  setNotice("Kitchen kit saved. New recordings will use it.");
+                })
+              }
+            />
+          )}
         </>
       )}
       <p role="status">{notice}</p>
