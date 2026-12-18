@@ -14,6 +14,7 @@ import {
 import { Hub } from "aws-amplify/utils";
 import Link from "next/link";
 import { configure } from "@/lib/client";
+import { clearKitchen } from "@/lib/kitchen-cache";
 import { features } from "@/config/features";
 
 type Screen =
@@ -376,7 +377,8 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
         {features.account && <Link href="/app/account">Account</Link>}
         <button
           onClick={() =>
-            void signOut()
+            void clearKitchen()
+              .then(() => signOut())
               .then(() => setUser(""))
               .catch(() => setAttempt((n) => n + 1))
           }

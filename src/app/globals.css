@@ -1454,3 +1454,294 @@ html[data-dadi="on"] .pref-label {
     gap: 28px;
   }
 }
+
+/* Family share link options */
+.share-options {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 14px 16px;
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+.share-options legend {
+  font-weight: 700;
+  padding: 0 6px;
+}
+.share-options .hint,
+.report-page .hint,
+.admin .hint {
+  color: var(--muted);
+  font-size: 0.92rem;
+  margin: 0;
+}
+.share-state {
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--elaichi-wash);
+  color: var(--elaichi-ink);
+}
+.share-choices {
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px 20px;
+}
+label.check {
+  display: inline-flex;
+  gap: 6px;
+  align-items: flex-start;
+}
+
+/* Report this page */
+.report-page {
+  margin: 32px 0 0;
+  font-size: 0.95rem;
+}
+form.report-page {
+  display: grid;
+  gap: 12px;
+  max-width: 560px;
+}
+.report-page fieldset {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: 6px;
+}
+.report-page legend {
+  font-weight: 700;
+  margin-bottom: 6px;
+}
+.report-page textarea {
+  width: 100%;
+}
+
+/* Reviewer page */
+.report-list {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  gap: 12px;
+}
+.report-list blockquote {
+  margin: 0 0 10px;
+  padding-left: 12px;
+  border-left: 3px solid var(--line);
+  overflow-wrap: anywhere;
+}
+
+/* Printable cookbook */
+.book-link {
+  margin-top: 24px;
+}
+.book-tools {
+  max-width: 720px;
+  display: grid;
+  gap: 12px;
+  justify-items: start;
+  margin-bottom: 28px;
+}
+.book-tools button svg {
+  vertical-align: -3px;
+}
+.book-access {
+  display: grid;
+  gap: 10px;
+  justify-items: start;
+}
+.book-access p {
+  margin: 0;
+}
+.book {
+  display: grid;
+  gap: 24px;
+  justify-items: center;
+}
+.book-page {
+  /* A5 at screen scale: 148 × 210 mm */
+  width: min(100%, 148mm);
+  min-height: 210mm;
+  box-sizing: border-box;
+  padding: 14mm 12mm;
+  background: #fffdf8;
+  color: #2b1d14;
+  border: 1px solid var(--line);
+  box-shadow: 0 6px 20px var(--shadow);
+  font-family: var(--display);
+  font-size: 10.5pt;
+  line-height: 1.45;
+}
+.book-page h2 {
+  font-size: 22pt;
+  line-height: 1.1;
+  margin: 4px 0 8px;
+}
+.book-page h3 {
+  font-size: 13pt;
+  margin: 14px 0 6px;
+  font-family: var(--ui);
+}
+.book-page .eyebrow {
+  color: #8d3115;
+}
+.book-page .muted,
+.book-legend,
+.book-meta,
+.book-uses,
+.book-colophon {
+  color: #6e5e50;
+  font-size: 9pt;
+}
+.book-cover {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  text-align: center;
+  border-top: 10px solid #c94a17;
+}
+.book-cover h2 {
+  font-size: 30pt;
+}
+.book-contents {
+  text-align: left;
+  margin: 24px auto;
+  padding-left: 20px;
+}
+.book-colophon {
+  margin-top: auto;
+}
+.book-hero {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  border-radius: 4px;
+}
+.book-ingredients {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.book-ingredients li {
+  display: flex;
+  gap: 6px;
+  align-items: baseline;
+  padding: 2px 0;
+}
+.book-ingredients .dots {
+  flex: 1;
+  border-bottom: 1px dotted #a89984;
+}
+.book-steps {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: 10px;
+}
+.book-steps li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 30mm;
+  gap: 10px;
+  break-inside: avoid;
+  padding-bottom: 8px;
+  border-bottom: 1px solid #e8dccb;
+}
+.book-steps p {
+  margin: 0 0 3px;
+}
+.step-title {
+  font-weight: 700;
+  font-family: var(--ui);
+}
+.book-cue {
+  color: #36542e;
+}
+.book-note {
+  font-style: italic;
+}
+.book-steps figure {
+  margin: 0;
+  display: grid;
+  gap: 4px;
+  justify-items: center;
+  text-align: center;
+}
+.book-steps figure img:not(.qr) {
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  border-radius: 3px;
+}
+.book-steps .qr {
+  width: 20mm;
+  height: 20mm;
+  display: block;
+}
+.book-steps figcaption {
+  font-size: 7.5pt;
+  color: #6e5e50;
+  font-family: var(--ui);
+}
+.book-page {
+  page: book;
+}
+@page book {
+  size: A5;
+  margin: 12mm 11mm;
+}
+@media print {
+  body:has(.cookbook) .mast,
+  body:has(.cookbook) footer,
+  body:has(.cookbook) .skip,
+  .book-tools {
+    display: none !important;
+  }
+  body:has(.cookbook),
+  .cookbook {
+    background: #fff !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+  .book {
+    display: block;
+  }
+  /* Long methods flow onto the next A5 page; each recipe starts fresh. */
+  .book-page {
+    width: auto;
+    min-height: 0;
+    padding: 0;
+    border: 0;
+    box-shadow: none;
+    break-after: page;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  .book-cover {
+    min-height: 180mm;
+  }
+  .book-page:last-child {
+    break-after: auto;
+  }
+}
+
+/* Offline kitchen copy */
+.kitchen-save {
+  display: grid;
+  gap: 8px;
+  margin: 12px 0 20px;
+}
+.kitchen-save p {
+  margin: 0;
+}
+.kitchen-save svg {
+  vertical-align: -3px;
+}
+.offline-banner {
+  padding: 10px 14px;
+  border-radius: 8px;
+  background: var(--kesar-wash);
+  color: var(--kesar-ink);
+  border: 1px solid var(--kesar);
+}

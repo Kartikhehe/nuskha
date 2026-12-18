@@ -7,17 +7,24 @@ import { Plus, Notebook, ArrowRight } from "lucide-react";
 import { AuthGate } from "./AuthGate";
 import { request, cardSchema, message } from "@/lib/client";
 import type { Card } from "@/lib/view";
+import { features } from "@/config/features";
+import { savedRecipes, type Saved } from "@/lib/kitchen-cache";
 function Shelf() {
   const [cards, setCards] = useState<Card[]>(),
     [error, setError] = useState(""),
-    [since] = useState(() => Date.now());
+    [since] = useState(() => Date.now()),
+    [saved, setSaved] = useState<Saved[]>([]);
   const load = useCallback(() => {
     request("shelf", {}, z.array(cardSchema))
       .then((cards) => {
         setCards(cards);
         setError("");
       })
-      .catch((e) => setError(message(e)));
+      .catch((e) => {
+        setError(message(e));
+        // Without signal, offer the recipes saved on this device.
+        if (features.offline) void savedRecipes().then(setSaved);
+      });
   }, []);
   useEffect(() => {
     load();
@@ -34,9 +41,31 @@ function Shelf() {
         </Link>
       </div>
       {error ? (
-        <div role="alert">
-          {error} <button onClick={load}>Try again</button>
-        </div>
+        <>
+          <div role="alert">
+            {error} <button onClick={load}>Try again</button>
+          </div>
+          {saved.length > 0 && (
+            <>
+              <h2>Saved on this device</h2>
+              <p className="hint">These open without signal.</p>
+              <div className="grid">
+                {saved.map(({ book }) => (
+                  <a
+                    className="panel shelf-card"
+                    key={book.id}
+                    href={"/recipe/" + book.id}
+                  >
+                    <h3>{book.title}</h3>
+                    <p>
+                      {book.cookName} · {book.cookRelation}
+                    </p>
+                  </a>
+                ))}
+              </div>
+            </>
+          )}
+        </>
       ) : !cards ? (
         <p role="status">Opening your shelf…</p>
       ) : !cards.length ? (

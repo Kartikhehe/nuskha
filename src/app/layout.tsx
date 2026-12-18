@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import Link from "next/link";
 import { Mark } from "@/components/Mark";
 import { Preferences } from "@/components/Preferences";
+import { OfflineSupport } from "@/components/OfflineSupport";
 import { features } from "@/config/features";
 import { T } from "@/lib/i18n";
 import "@fontsource/mukta/400.css";
@@ -14,6 +15,7 @@ export const metadata: Metadata = {
   },
   description:
     "Keep the gestures, words and kitchen cues that make a family recipe yours.",
+  icons: { apple: "/icons/apple-touch-icon.png" },
 };
 export const viewport: Viewport = {
   themeColor: [
@@ -56,6 +58,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
           </nav>
         </header>
         <main id="content">{children}</main>
+        <OfflineSupport />
         <footer>
           <Link className="brand" href="/">
             <Mark size={24} />

@@ -11,6 +11,7 @@ import { z } from "zod";
 import { AuthGate } from "@/components/AuthGate";
 import { cardSchema, message, request } from "@/lib/client";
 import { features } from "@/config/features";
+import { clearKitchen } from "@/lib/kitchen-cache";
 const profileSchema = z.object({
   name: z.string(),
   language: z.enum(["en", "hi"]),
@@ -206,7 +207,9 @@ function Account() {
         <button
           className="secondary"
           disabled={busy}
-          onClick={() => void run(() => signOut({ global: true }))}
+          onClick={() =>
+            void run(() => clearKitchen().then(() => signOut({ global: true })))
+          }
         >
           Sign out of all devices
         </button>
@@ -235,6 +238,7 @@ function Account() {
               { confirmation },
               z.object({ accepted: z.literal(true) }),
             );
+            await clearKitchen();
             setDeleted(true);
             setNotice(
               "Deletion requested. Your private recordings and recipes will be removed before your sign-in is deleted. You can close this page.",

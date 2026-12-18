@@ -2,6 +2,10 @@
 import { useCallback, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
+import { ShareOptions } from "./ShareOptions";
+import { ReportPage } from "./ReportPage";
+import { SaveForKitchen } from "./SaveForKitchen";
+import { savedRecipe } from "@/lib/kitchen-cache";
 import { z } from "zod";
 import { FamilyRecipe } from "./FamilyRecipe";
 import { features } from "@/config/features";
@@ -93,20 +97,28 @@ function Timeline({ id, replay }: { id: string; replay: boolean }) {
 function Owned({ id }: { id: string }) {
   const [book, setBook] = useState<Notebook>(),
     [error, setError] = useState(""),
-    [share, setShare] = useState(""),
     [busy, setBusy] = useState(false);
   const router = useRouter(),
     query = useSearchParams();
+  const [offline, setOffline] = useState<string>();
   const load = useCallback(async () => {
     const b = await request("openRecipe", { id }, bookSchema);
     setBook(b);
+    setOffline(undefined);
     setError("");
   }, [id]);
   useEffect(() => {
     void Promise.resolve()
       .then(load)
-      .catch((e) => setError(message(e)));
-  }, [load]);
+      .catch(async (e) => {
+        // No signal: open the copy saved for the kitchen, read-only.
+        const saved = features.offline ? await savedRecipe(id) : undefined;
+        if (saved) {
+          setBook({ ...saved.book, role: "viewer" });
+          setOffline(saved.savedAt);
+        } else setError(message(e));
+      });
+  }, [id, load]);
   useEffect(() => {
     if (!book || !["PROCESSING", "CHECKING"].includes(book.status)) return;
     const t = setInterval(
@@ -190,10 +202,25 @@ function Owned({ id }: { id: string }) {
           {error} <button onClick={() => void run(load)}>Retry</button>
         </p>
       )}
+      {offline && (
+        <p className="offline-banner" role="status">
+          You are offline. This is the copy saved on this device on{" "}
+          {new Date(offline).toLocaleDateString("en-IN", {
+            day: "numeric",
+            month: "long",
+          })}
+          . Changes and the video need a connection.
+        </p>
+      )}
       {!book ? (
         <p>Opening recipe…</p>
+      ) : offline ? (
+        <Reader book={book} />
       ) : (
         <>
+          {book.doc && book.status === "READY" && features.offline && (
+            <SaveForKitchen book={book} />
+          )}
           {book.doc && book.status === "READY" ? (
             <Reader
               book={book}
@@ -282,55 +309,8 @@ function Owned({ id }: { id: string }) {
                   </form>
                   {book.role !== "editor" &&
                     book.purposes?.family !== false && (
-                      <div className="row">
-                        <button
-                          className="secondary"
-                          disabled={busy}
-                          onClick={() =>
-                            void run(async () => {
-                              const r = await request(
-                                "createShareLink",
-                                { id },
-                                z.object({ token: z.string() }),
-                              );
-                              setShare(location.origin + "/r/" + r.token);
-                            })
-                          }
-                        >
-                          {book.hasShare
-                            ? "Replace share link"
-                            : "Create family share link"}
-                        </button>
-                        {book.hasShare && (
-                          <button
-                            className="secondary"
-                            disabled={busy}
-                            onClick={() =>
-                              void run(async () => {
-                                await request(
-                                  "revokeShareLink",
-                                  { id },
-                                  z.unknown(),
-                                );
-                                setShare("");
-                              })
-                            }
-                          >
-                            Revoke link
-                          </button>
-                        )}
-                      </div>
+                      <ShareOptions book={book} busy={busy} run={run} />
                     )}
-                  {share && (
-                    <label>
-                      Read-only family link{" "}
-                      <input
-                        readOnly
-                        value={share}
-                        onFocus={(e) => e.target.select()}
-                      />
-                    </label>
-                  )}
                   <Link href={"?replay=1"}>Replay processing history</Link>
                 </>
               )}
@@ -431,7 +411,18 @@ export function PublicRecipe({ token }: { token?: string }) {
   return (
     <section className="page">
       {book ? (
-        <Reader book={book} />
+        <>
+          <Reader book={book} />
+          {!token && features.cookbook && (
+            <p className="book-link">
+              <Link className="text-link" href="/sample/book">
+                Print this recipe as a cookbook page, with QR codes into the
+                video
+              </Link>
+            </p>
+          )}
+          {features.reports && <ReportPage token={token} />}
+        </>
       ) : (
         <>
           <p className="eyebrow">FAMILY NOTEBOOK</p>
