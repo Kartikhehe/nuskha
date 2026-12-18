@@ -1,10 +1,14 @@
 "use client";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { UploadCloud } from "lucide-react";
 import { z } from "zod";
 import { AuthGate } from "./AuthGate";
 import { request, message, transferSchema } from "@/lib/client";
-import { UploadSchema, mediaTypes } from "@/lib/recipe";
+import { UploadSchema, mediaTypes, NOTICE_VERSION } from "@/lib/recipe";
+import { familyInfo, familyDetail } from "@/lib/family";
+import { RecordingCoach } from "./RecordingCoach";
+import { RecordingHealth } from "./RecordingHealth";
+import { usePrefs } from "@/lib/prefs";
 async function duration(file: File) {
   const v = document.createElement("video"),
     url = URL.createObjectURL(file);
@@ -65,6 +69,29 @@ function UploadForm() {
     [error, setError] = useState(""),
     [busy, setBusy] = useState(false),
     [drag, setDrag] = useState(false);
+  const [families, setFamilies] = useState<z.infer<typeof familyDetail>[]>([]),
+    [familyId, setFamilyId] = useState(""),
+    [cookId, setCookId] = useState(""),
+    [noticeLang, setNoticeLang] = useState<"en" | "hi">();
+  const { lang } = usePrefs();
+  useEffect(() => {
+    let active = true;
+    request("listFamilies", {}, z.array(familyInfo))
+      .then((list) =>
+        Promise.all(
+          list
+            .filter((f) => f.role !== "viewer")
+            .map((f) => request("getFamily", { familyId: f.id }, familyDetail)),
+        ),
+      )
+      .then((list) => active && setFamilies(list))
+      .catch(() => active && setFamilies([]));
+    return () => {
+      active = false;
+    };
+  }, []);
+  const family = families.find((f) => f.id === familyId);
+  const chosen = family?.cooks.find((c) => c.id === cookId);
   const control = useRef<AbortController | null>(null),
     fileInput = useRef<HTMLInputElement>(null);
   async function submit(event: React.FormEvent<HTMLFormElement>) {
@@ -94,10 +121,18 @@ function UploadForm() {
         ];
       const input = UploadSchema.safeParse({
         title: form.get("title"),
-        cookName: form.get("cookName"),
-        cookRelation: form.get("relation"),
+        cookName: chosen?.name ?? form.get("cookName"),
+        cookRelation: chosen?.relation ?? form.get("relation"),
         languages: form.getAll("lang"),
         consent: form.get("consent") === "on",
+        purposes: {
+          recipe: true,
+          family: form.get("purposeFamily") === "on",
+          keepVideo: form.get("purposeVideo") === "on",
+        },
+        noticeVersion: NOTICE_VERSION,
+        familyId: familyId || undefined,
+        cookId: cookId || undefined,
         duration: await duration(file),
         mime,
         bytes: file.size,
@@ -140,10 +175,9 @@ function UploadForm() {
       );
       localStorage.removeItem(key);
       // The static host resolves each private route to the shared recipe document.
-      window.location.href = new URL(
-        "/recipe/" + t.id,
-        window.location.origin,
-      ).href;
+      window.location.assign(
+        new URL("/recipe/" + t.id, window.location.origin).href,
+      );
     } catch (e) {
       setError(message(e));
     } finally {
@@ -160,6 +194,7 @@ function UploadForm() {
         Choose a cooking video with a clear view of the pan and the cook’s own
         commentary.
       </p>
+      <RecordingCoach />
       <form className="stack" onSubmit={submit}>
         <fieldset disabled={busy} className="stack">
           <div
@@ -192,25 +227,69 @@ function UploadForm() {
               <small>MP4, MOV or WebM · up to 10 minutes · 500 MB</small>
             </p>
           </div>
+          <RecordingHealth file={file} />
+          {families.length > 0 && (
+            <div className="form-cols">
+              <label className="field">
+                Family shelf (optional)
+                <select
+                  value={familyId}
+                  onChange={(e) => {
+                    setFamilyId(e.target.value);
+                    setCookId("");
+                  }}
+                >
+                  <option value="">Only me for now</option>
+                  {families.map((f) => (
+                    <option key={f.id} value={f.id}>
+                      {f.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              {family && family.cooks.length > 0 && (
+                <label className="field">
+                  Who is cooking?
+                  <select
+                    value={cookId}
+                    onChange={(e) => setCookId(e.target.value)}
+                  >
+                    <option value="">Someone else</option>
+                    {family.cooks.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.name} · {c.relation}
+                      </option>
+                    ))}
+                  </select>
+                  <small>
+                    Choosing a family cook uses her measuring dictionary and
+                    your kitchen kit.
+                  </small>
+                </label>
+              )}
+            </div>
+          )}
           <label className="field">
             Dish name (optional)
             <input name="title" maxLength={100} placeholder="Gajar ka halwa" />
           </label>
-          <div className="form-cols">
-            <label className="field">
-              Cook’s name
-              <input name="cookName" required maxLength={80} />
-            </label>
-            <label className="field">
-              Relation
-              <input
-                name="relation"
-                required
-                maxLength={50}
-                placeholder="Dadi"
-              />
-            </label>
-          </div>
+          {!chosen && (
+            <div className="form-cols">
+              <label className="field">
+                Cook’s name
+                <input name="cookName" required maxLength={80} />
+              </label>
+              <label className="field">
+                Relation
+                <input
+                  name="relation"
+                  required
+                  maxLength={50}
+                  placeholder="Dadi"
+                />
+              </label>
+            </div>
+          )}
           <div>
             <b>Spoken languages</b>
             <div className="row">
@@ -227,10 +306,39 @@ function UploadForm() {
               ))}
             </div>
           </div>
-          <label>
-            <input type="checkbox" required name="consent" /> The person in this
-            video agreed to be recorded and to share this with family.
-          </label>
+          <fieldset className="panel stack consent">
+            <legend>
+              <b>The cook’s permission</b>
+            </legend>
+            <ConsentNotice
+              lang={noticeLang ?? lang}
+              toggle={() =>
+                setNoticeLang((noticeLang ?? lang) === "en" ? "hi" : "en")
+              }
+            />
+            <label>
+              <input type="checkbox" required name="consent" /> I have asked the
+              cook and the people in this video, and they agreed.
+            </label>
+            <p className="muted">They agreed that Nuskha may:</p>
+            <label>
+              <input type="checkbox" checked readOnly disabled /> Make a recipe
+              from the video (needed)
+            </label>
+            <label>
+              <input
+                type="checkbox"
+                name="purposeFamily"
+                defaultChecked
+                required={!!familyId}
+              />{" "}
+              Share the recipe with family members and family links
+            </label>
+            <label>
+              <input type="checkbox" name="purposeVideo" defaultChecked /> Keep
+              the original video so the family can replay her clips
+            </label>
+          </fieldset>
         </fieldset>
         {progress !== null && (
           <div role="status">
@@ -262,6 +370,60 @@ function UploadForm() {
         </div>
       </form>
     </section>
+  );
+}
+function ConsentNotice({
+  lang,
+  toggle,
+}: {
+  lang: "en" | "hi";
+  toggle: () => void;
+}) {
+  return (
+    <div className="notice">
+      {lang === "hi" ? (
+        <ul lang="hi">
+          <li>हम वीडियो, उसकी आवाज़ और उससे बनी तस्वीरें व रेसिपी रखते हैं।</li>
+          <li>
+            मक़सद सिर्फ़ परिवार के लिए रेसिपी बनाना और (अगर आप चुनें) परिवार से साझा करना
+            है।
+          </li>
+          <li>सब कुछ AWS के अमेरिका (us-east-1) क्षेत्र में रखा जाता है।</li>
+          <li>
+            जब तक आप रेसिपी नहीं मिटाते तब तक रखा जाता है; कच्चा ट्रांसक्रिप्ट 30 दिन में
+            मिट जाता है।
+          </li>
+          <li>
+            सहमति वापस लेने के लिए रेसिपी में “सहमति वापस लें” दबाइए। वीडियो, तस्वीरें और
+            रेसिपी मिट जाएँगी।
+          </li>
+        </ul>
+      ) : (
+        <ul>
+          <li>
+            We keep the video, its speech and the frames and recipe made from
+            it.
+          </li>
+          <li>
+            The only purposes are making a family recipe and, if chosen below,
+            sharing it with family.
+          </li>
+          <li>Everything is stored in AWS us-east-1 (Northern Virginia).</li>
+          <li>
+            It is kept until you delete the recipe; raw transcripts expire after
+            30 days.
+          </li>
+          <li>
+            To withdraw, open the recipe and choose “Withdraw consent”. The
+            video, frames and recipe are deleted.
+          </li>
+        </ul>
+      )}
+      <button type="button" className="text-link" onClick={toggle}>
+        {lang === "hi" ? "Read in English" : "हिंदी में पढ़िए"}
+      </button>
+      <small> Notice version {NOTICE_VERSION}</small>
+    </div>
   );
 }
 export default function Upload() {
