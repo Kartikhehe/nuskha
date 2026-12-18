@@ -3,8 +3,10 @@ import {
   BedrockRuntimeClient,
 } from "@aws-sdk/client-bedrock-runtime";
 import type { Segment } from "../../src/lib/kitchen";
+import { meter } from "./nova";
 const runtime = new BedrockRuntimeClient({});
 export async function allowedText(text: string) {
+  meter.guardrailUnits += Math.max(1, Math.ceil(text.length / 1000));
   const result = await runtime.send(
     new ApplyGuardrailCommand({
       guardrailIdentifier: process.env.GUARDRAIL_ID!,

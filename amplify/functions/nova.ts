@@ -6,6 +6,13 @@ import {
 import { z } from "zod";
 import { log, bucket, type Row } from "./db";
 const client = new BedrockRuntimeClient({ maxAttempts: 3 });
+/** Bedrock tokens used by this Lambda invocation; stages persist it for costing. */
+export const meter = { inputTokens: 0, outputTokens: 0, guardrailUnits: 0 };
+export function resetMeter() {
+  meter.inputTokens = 0;
+  meter.outputTokens = 0;
+  meter.guardrailUnits = 0;
+}
 export const modelIds = () =>
   String(process.env.NOVA_MODEL_IDS)
     .split(",")
@@ -43,6 +50,7 @@ export async function ask<T>(
   for (const modelId of modelIds()) {
     try {
       let repair = "";
+      let issues: string[] = [];
       for (let i = 0; i < 2; i++) {
         const response = await client.send(
           new ConverseCommand({
@@ -58,6 +66,8 @@ export async function ask<T>(
             inferenceConfig: { maxTokens: 4500, temperature: 0.1 },
           }),
         );
+        meter.inputTokens += response.usage?.inputTokens ?? 0;
+        meter.outputTokens += response.usage?.outputTokens ?? 0;
         const raw =
           response.output?.message?.content
             ?.map((c) => c.text ?? "")
@@ -65,16 +75,23 @@ export async function ask<T>(
         try {
           const json = raw.slice(raw.indexOf("{"), raw.lastIndexOf("}") + 1);
           return { value: schema.parse(JSON.parse(json)), modelId };
-        } catch {
+        } catch (error) {
+          issues =
+            error instanceof z.ZodError
+              ? error.issues.map((i) => i.path.join(".") + ":" + i.code)
+              : ["json"];
           repair =
             " Your previous response failed validation. Return a complete JSON object with the specified fields.";
         }
       }
-      throw Error("The model could not produce a usable observation.");
+      // Two invalid replies: try the next model before giving up.
+      log.warn("Model output invalid", { recipeId, modelId, issues });
     } catch (e) {
       if (!modelUnavailable(e)) throw e;
       log.warn("Model unavailable", { recipeId, modelId });
     }
   }
-  throw Error("No configured video model could process the recording.");
+  throw Error(
+    "No configured video model could produce a usable observation of the recording.",
+  );
 }
