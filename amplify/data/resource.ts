@@ -14,6 +14,30 @@ const query = () =>
     .returns(a.json())
     .authorization((allow) => [allow.authenticated()])
     .handler(a.handler.function(api));
+// Capability-token operations for signed-out visitors (shared recipes and
+// the cook's voice-answer page). The API resolves and checks every token.
+// Signed-in visitors call with Identity Pool credentials too, so a family
+// member who opens a link while signed in is not refused.
+const guestQuery = () =>
+  a
+    .query()
+    .arguments({ input: a.json().required() })
+    .returns(a.json())
+    .authorization((allow) => [
+      allow.guest(),
+      allow.authenticated("identityPool"),
+    ])
+    .handler(a.handler.function(api));
+const guestMutation = () =>
+  a
+    .mutation()
+    .arguments({ input: a.json().required() })
+    .returns(a.json())
+    .authorization((allow) => [
+      allow.guest(),
+      allow.authenticated("identityPool"),
+    ])
+    .handler(a.handler.function(api));
 const schema = a.schema({
   Recipe: a
     .model({
@@ -66,12 +90,20 @@ const schema = a.schema({
   eraseAccount: mutation(),
   openRecipe: query(),
   pipelineStatus: query(),
-  getSharedRecipe: a
-    .query()
-    .arguments({ input: a.json().required() })
-    .returns(a.json())
-    .authorization((allow) => [allow.guest()])
-    .handler(a.handler.function(api)),
+  createAnswerLink: mutation(),
+  revokeAnswerLink: mutation(),
+  askRecipe: mutation(),
+  addQuestion: mutation(),
+  dropVideo: mutation(),
+  saveKit: mutation(),
+  speak: query(),
+  getConsent: query(),
+  getDictionary: query(),
+  getSharedRecipe: guestQuery(),
+  getAnswerQuestions: guestQuery(),
+  answerStatus: guestQuery(),
+  beginAnswer: guestMutation(),
+  submitAnswer: guestMutation(),
 });
 export type Schema = ClientSchema<typeof schema>;
 export const data = defineData({

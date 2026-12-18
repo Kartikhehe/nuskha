@@ -9,10 +9,17 @@ export const estimate = z
     high: z.number().positive(),
     unit,
     confidence: z.enum(["low", "medium", "high"]),
-    method: z.enum(["spoken", "visual", "household-default"]),
+    method: z.enum([
+      "spoken",
+      "visual",
+      "household-default",
+      "learned",
+      "dadi-answer",
+    ]),
     evidenceT: time.optional(),
     evidenceFrameKey: z.string().optional(),
     reasoning: line,
+    learnedFrom: z.number().int().positive().optional(),
   })
   .refine((e) => e.high >= e.low, "Invalid quantity range");
 export const EvidenceSchema = z.discriminatedUnion("kind", [
@@ -24,6 +31,7 @@ export const EvidenceSchema = z.discriminatedUnion("kind", [
     by: line,
     at: z.iso.datetime(),
     segmentId: id,
+    audioKey: z.string().optional(),
   }),
 ]);
 export type Evidence = z.infer<typeof EvidenceSchema>;
@@ -38,8 +46,11 @@ const ingredient = z.object({
     .object({
       value: z.number().positive(),
       unit,
-      by: z.literal("family"),
+      // "family": a member typed the measure. "cook": the cook said it in a voice answer.
+      by: z.enum(["family", "cook"]),
+      name: line.optional(),
       at: z.iso.datetime(),
+      audioKey: z.string().optional(),
     })
     .optional(),
 });
@@ -55,6 +66,18 @@ const step = z.object({
   minutes: z.number().positive().max(1440).optional(),
   quote: z.object({ hi: line, roman: line, en: line }).optional(),
   ingredientIds: z.array(id),
+  notes: z
+    .array(
+      z.object({
+        text: line,
+        textHi: line.optional(),
+        by: line,
+        at: z.iso.datetime(),
+        audioKey: z.string().optional(),
+      }),
+    )
+    .max(20)
+    .optional(),
   cue: z
     .object({
       caption: line,
@@ -96,6 +119,10 @@ export const RecipeDocSchema = z
             "other",
           ]),
           answer: line.optional(),
+          answerHi: line.optional(),
+          answeredBy: line.optional(),
+          answeredAt: z.iso.datetime().optional(),
+          answerAudioKey: z.string().optional(),
         }),
       )
       .max(80),
@@ -110,6 +137,13 @@ export const RecipeDocSchema = z
       models: z.array(line),
       agentTurns: z.number().int().nonnegative(),
       generatedAt: z.iso.datetime(),
+      cost: z
+        .object({
+          usd: z.number().nonnegative(),
+          inr: z.number().nonnegative(),
+          usage: z.record(z.string(), z.number().nonnegative()),
+        })
+        .optional(),
     }),
   })
   .superRefine((doc, ctx) => {
@@ -160,5 +194,19 @@ export const UploadSchema = z.object({
   bytes: z.number().int().positive().max(500000000),
   duration: z.number().positive().max(600),
   consent: z.literal(true),
+  // Older clients send only the boolean above; the server then records the
+  // original single-purpose notice.
+  purposes: z
+    .object({
+      recipe: z.literal(true),
+      family: z.boolean(),
+      keepVideo: z.boolean(),
+    })
+    .optional(),
+  noticeVersion: z.string().max(20).optional(),
+  familyId: z.uuid().optional(),
+  cookId: z.uuid().optional(),
 });
+export const NOTICE_VERSION = "2026-12-18";
+export type Purposes = { recipe: true; family: boolean; keepVideo: boolean };
 export type UploadInput = z.infer<typeof UploadSchema>;

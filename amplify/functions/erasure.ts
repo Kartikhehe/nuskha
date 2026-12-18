@@ -131,6 +131,11 @@ export async function purgeRecipe(r: Row) {
         Key: { id: "share:" + r.shareDigest },
       }),
     );
+  for (const id of [
+    "consent:" + r.id,
+    ...(r.answerDigest ? ["answer:" + r.answerDigest] : []),
+  ])
+    await db.send(new DeleteCommand({ TableName: ledger, Key: { id } }));
   await db.send(
     new DeleteCommand({
       TableName: table,

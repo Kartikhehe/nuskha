@@ -13,6 +13,7 @@ export const cardSchema = z.object({
   cookRelation: z.string(),
   status: z.string(),
   createdAt: z.string(),
+  answeredAt: z.string().optional(),
   hero: z.url().optional(),
 });
 export const bookSchema = z.object({
@@ -28,7 +29,17 @@ export const bookSchema = z.object({
   captions: z.string().optional(),
   alignmentUrl: z.string().optional(),
   images: z.record(z.string(), z.string()),
+  audio: z.record(z.string(), z.string()).optional(),
   hasShare: z.boolean().optional(),
+  hasAnswerLink: z.boolean().optional(),
+  videoRemoved: z.boolean().optional(),
+  purposes: z
+    .object({
+      recipe: z.literal(true),
+      family: z.boolean(),
+      keepVideo: z.boolean(),
+    })
+    .optional(),
   role: z.enum(["owner", "editor", "viewer"]).optional(),
   familyId: z.string().optional(),
   credit: z
@@ -93,7 +104,47 @@ type Op =
   | "shelf"
   | "openRecipe"
   | "pipelineStatus"
-  | "getSharedRecipe";
+  | "getSharedRecipe"
+  | "createAnswerLink"
+  | "revokeAnswerLink"
+  | "askRecipe"
+  | "addQuestion"
+  | "speak"
+  | "getConsent"
+  | "dropVideo"
+  | "saveKit"
+  | "getDictionary"
+  | "getAnswerQuestions"
+  | "beginAnswer"
+  | "submitAnswer"
+  | "answerStatus";
+const queries = [
+  "listFamilies",
+  "getFamily",
+  "recipeHistory",
+  "getMediaUrls",
+  "exportRecipe",
+  "getProfile",
+  "shelf",
+  "openRecipe",
+  "pipelineStatus",
+  "getSharedRecipe",
+  "speak",
+  "getConsent",
+  "getDictionary",
+  "getAnswerQuestions",
+  "answerStatus",
+] as const;
+type QueryOp = (typeof queries)[number];
+const queryOps = new Set<Op>(queries);
+/** Operations a signed-out visitor may call with a capability token. */
+const guestOps = new Set<Op>([
+  "getSharedRecipe",
+  "getAnswerQuestions",
+  "beginAnswer",
+  "submitAnswer",
+  "answerStatus",
+]);
 export async function request<T>(
   op: Op,
   input: object,
@@ -102,30 +153,19 @@ export async function request<T>(
   await configure();
   const client = generateClient<Schema>();
   const params = { input: JSON.stringify(input) };
-  const idToken =
-    op === "getSharedRecipe"
-      ? undefined
-      : (await fetchAuthSession()).tokens?.idToken?.toString();
-  const opts = {
-    authMode: "userPool" as const,
-    ...(idToken && { headers: { Authorization: idToken } }),
-  };
-  const response =
-    op === "getSharedRecipe"
-      ? await client.queries.getSharedRecipe(params, {
-          authMode: "identityPool",
-        })
-      : op === "listFamilies" ||
-          op === "getFamily" ||
-          op === "recipeHistory" ||
-          op === "getMediaUrls" ||
-          op === "exportRecipe" ||
-          op === "getProfile" ||
-          op === "shelf" ||
-          op === "openRecipe" ||
-          op === "pipelineStatus"
-        ? await client.queries[op](params, opts)
-        : await client.mutations[op](params, opts);
+  const guest = guestOps.has(op);
+  const idToken = guest
+    ? undefined
+    : (await fetchAuthSession()).tokens?.idToken?.toString();
+  const opts = guest
+    ? { authMode: "identityPool" as const }
+    : {
+        authMode: "userPool" as const,
+        ...(idToken && { headers: { Authorization: idToken } }),
+      };
+  const response = queryOps.has(op)
+    ? await client.queries[op as QueryOp](params, opts)
+    : await client.mutations[op as Exclude<Op, QueryOp>](params, opts);
   if (response.errors?.length) throw Error(response.errors[0].message);
   const raw = response.data;
   return schema.parse(typeof raw === "string" ? JSON.parse(raw) : raw);

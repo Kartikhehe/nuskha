@@ -14,7 +14,10 @@ export async function present(r: Row, shared: boolean): Promise<Notebook> {
     images: {},
     ...(!shared && {
       hasShare: !!r.shareDigest,
+      hasAnswerLink: !!r.answerDigest,
       failureReason: r.failureReason,
+      videoRemoved: !!r.videoRemoved,
+      purposes: r.purposes,
     }),
   };
   if (!r.doc || r.status !== "READY") return base;
@@ -54,17 +57,48 @@ export async function present(r: Row, shared: boolean): Promise<Notebook> {
         s.cue.notYetFrameKey = aliases.get(s.cue.notYetFrameKey);
     }
   mapEvidenceKeys(doc, (k) => aliases.get(k)!);
+  // The cook's recorded voice answers are for family members only.
+  const audio: Record<string, string> = {};
+  const voices = new Map<string, string>();
+  const voice = (key?: string) => {
+    if (!key) return undefined;
+    if (shared) return undefined;
+    if (!key.startsWith("frames/" + r.owner + "/" + r.id + "/answers/"))
+      throw Error("Invalid answer reference");
+    if (!voices.has(key)) voices.set(key, "voice-" + (voices.size + 1));
+    return voices.get(key);
+  };
+  for (const q of doc.puchoDadi) q.answerAudioKey = voice(q.answerAudioKey);
+  for (const i of doc.ingredients) {
+    if (i.confirmed) i.confirmed.audioKey = voice(i.confirmed.audioKey);
+    for (const e of i.evidence ?? [])
+      if (e.kind === "dadi-answer") e.audioKey = voice(e.audioKey);
+  }
+  for (const s of doc.steps) {
+    for (const n of s.notes ?? []) n.audioKey = voice(n.audioKey);
+    for (const e of s.evidence ?? [])
+      if (e.kind === "dadi-answer") e.audioKey = voice(e.audioKey);
+  }
+  await Promise.all(
+    [...voices].map(async ([k, a]) => {
+      audio[a] = await signed(k);
+    }),
+  );
   if (shared) doc.provenance.transcribeJob = "Family recording";
+  const playable = !shared && !r.videoRemoved;
   return {
     ...base,
     doc,
     images,
+    audio,
     alignmentUrl:
       !shared && doc.v === 2
         ? await signed(frameRoot(r) + "alignment.json")
         : undefined,
-    video: shared ? undefined : await signed(r.videoKey),
-    captions: shared ? undefined : await signed(frameRoot(r) + "captions.vtt"),
+    video: playable ? await signed(r.videoKey) : undefined,
+    captions: playable
+      ? await signed(frameRoot(r) + "captions.vtt")
+      : undefined,
   };
 }
 

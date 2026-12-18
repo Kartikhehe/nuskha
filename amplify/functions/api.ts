@@ -34,6 +34,7 @@ import {
   clear,
   readRow,
   updateRow,
+  frameRoot,
   type Row,
 } from "./db";
 import {
@@ -55,6 +56,17 @@ import {
   history,
 } from "./family";
 import { isPaused } from "./admission";
+import {
+  createAnswerLink,
+  revokeAnswerLink,
+  guestAnswerOperations,
+  guestAnswerRequest,
+} from "./answers";
+import { askRecipe } from "./ask";
+import { speak } from "./voice";
+import { recordAndaaz } from "./family";
+import { classify, termOf } from "../../src/lib/andaaz";
+import { NOTICE_VERSION } from "../../src/lib/recipe";
 import { matchesContainer } from "../../src/lib/media";
 import { roleAllows } from "../../src/lib/family";
 import { present, prepareShare } from "./presentation";
@@ -164,6 +176,7 @@ async function handleRequest(event: unknown) {
       throw Error("This family link is unavailable.");
     return present(r, true);
   }
+  if (guestAnswerOperations.includes(op)) return guestAnswerRequest(op, input);
   const owner = z
     .string()
     .regex(/^[a-zA-Z0-9-]{1,128}$/)
@@ -251,6 +264,7 @@ async function handleRequest(event: unknown) {
           cookRelation: r.cookRelation,
           status: r.status,
           createdAt: r.createdAt,
+          answeredAt: r.answeredAt,
           hero: r.heroFrameKey ? await signed(r.heroFrameKey) : undefined,
         })),
     );
@@ -266,7 +280,15 @@ async function handleRequest(event: unknown) {
   if (op === "beginUpload") {
     const v = UploadSchema.parse(input),
       id = randomUUID(),
-      now = new Date().toISOString(),
+      purposes = v.purposes ?? { recipe: true, family: true, keepVideo: true };
+    const target = v.familyId ? await readFamily(v.familyId) : undefined;
+    if (v.familyId && !roleAllows(getRole(target, owner), "edit"))
+      throw Error("Family space unavailable.");
+    if (v.familyId && !purposes.family)
+      throw Error("Sharing with family needs the cook’s agreement.");
+    const cook = target?.cooks.find((c) => c.id === v.cookId);
+    if (v.cookId && !cook) throw Error("Cook unavailable.");
+    const now = new Date().toISOString(),
       root = "videos/" + owner + "/" + id + "/",
       videoKey =
         root +
@@ -292,8 +314,11 @@ async function handleRequest(event: unknown) {
       videoKey,
       uploadId: upload.UploadId,
       title: v.title || "Family recipe",
-      cookName: v.cookName,
-      cookRelation: v.cookRelation,
+      cookName: cook?.name ?? v.cookName,
+      cookRelation: cook?.relation ?? v.cookRelation,
+      ...(target && { familyId: target.key }),
+      ...(cook && { cookId: cook.id }),
+      purposes,
       languages: v.languages,
       bytes: v.bytes,
       mime: v.mime,
@@ -313,6 +338,23 @@ async function handleRequest(event: unknown) {
                 TableName: table,
                 Item: { ...r, consentAt: now },
                 ConditionExpression: "attribute_not_exists(id)",
+              },
+            },
+            {
+              Put: {
+                TableName: ledger,
+                Item: {
+                  id: "consent:" + id,
+                  recipeId: id,
+                  cookId: cook?.id,
+                  cookName: r.cookName,
+                  givenBy: owner,
+                  purposes,
+                  noticeVersion: v.purposes
+                    ? (v.noticeVersion ?? NOTICE_VERSION)
+                    : "2026-12-17",
+                  at: now,
+                },
               },
             },
           ],
@@ -339,17 +381,80 @@ async function handleRequest(event: unknown) {
     "pipelineStatus",
     "recipeHistory",
     "getMediaUrls",
+    "askRecipe",
+    "speak",
   ].includes(op);
-  if (
-    !roleAllows(
-      role,
-      canRead ? "read" : op === "editRecipe" ? "edit" : "manage",
-    )
-  )
+  const canEdit = [
+    "editRecipe",
+    "createAnswerLink",
+    "revokeAnswerLink",
+    "addQuestion",
+  ].includes(op);
+  if (!roleAllows(role, canRead ? "read" : canEdit ? "edit" : "manage"))
     throw Error("Recipe unavailable.");
   const actor =
     family?.members.find((m) => m.id === owner)?.label ?? "Recipe owner";
   if (op === "recipeHistory") return history(id);
+  if (op === "askRecipe") {
+    if (r.status !== "READY") throw Error("Recipe is still being prepared.");
+    return askRecipe(r, owner, input);
+  }
+  if (op === "speak") {
+    const v = z
+      .object({ stepId: z.string().max(64), lang: z.enum(["hi", "en"]) })
+      .parse(input);
+    const step = r.doc?.steps.find((s) => s.id === v.stepId);
+    if (r.status !== "READY" || !step) throw Error("Step unavailable.");
+    const text =
+      v.lang === "hi" && step.quote?.hi
+        ? step.quote.hi
+        : step.title + ". " + step.instruction;
+    return { url: await speak(r, text, v.lang) };
+  }
+  if (op === "createAnswerLink") return createAnswerLink(r, owner, actor);
+  if (op === "revokeAnswerLink") return revokeAnswerLink(r, actor);
+  if (op === "getConsent") {
+    const saved = (
+      await db.send(
+        new GetCommand({
+          TableName: ledger,
+          Key: { id: "consent:" + id },
+          ConsistentRead: true,
+        }),
+      )
+    ).Item;
+    return {
+      purposes: r.purposes ?? { recipe: true, family: true, keepVideo: true },
+      noticeVersion: saved?.noticeVersion ?? "2026-12-17",
+      at: saved?.at ?? r.consentAt,
+      cookName: r.cookName,
+      videoRemoved: !!r.videoRemoved,
+    };
+  }
+  if (op === "dropVideo") {
+    if (r.videoRemoved) return { saved: true };
+    if (!["READY", "FAILED", "REJECTED"].includes(r.status))
+      throw Error("Wait until processing finishes.");
+    await clear(r.root);
+    if (r.attempt) await clear(frameRoot(r) + "kitchen-preview");
+    await db.send(
+      new TransactWriteCommand({
+        TransactItems: [
+          {
+            Update: {
+              TableName: table,
+              Key: { id },
+              UpdateExpression: "SET videoRemoved=:t, revision=revision + :one",
+              ConditionExpression: "attribute_exists(id)",
+              ExpressionAttributeValues: { ":t": true, ":one": 1 },
+            },
+          },
+          audit(id, actor, "Deleted the original video and kept the recipe"),
+        ],
+      }),
+    );
+    return { saved: true };
+  }
   if (op === "getMediaUrls") {
     const { keys } = z
       .object({ keys: z.array(z.string().min(1).max(100)).max(40) })
@@ -368,6 +473,8 @@ async function handleRequest(event: unknown) {
   if (op === "assignFamily") {
     if (r.familyId || r.owner !== owner)
       throw Error("Recipe already belongs to a family.");
+    if (r.purposes && !r.purposes.family)
+      throw Error("The cook agreed to this recipe being private only.");
     const { familyId, cookId } = z
       .object({ familyId: z.uuid(), cookId: z.uuid().optional() })
       .parse(input);
@@ -648,6 +755,57 @@ async function handleRequest(event: unknown) {
   }
   if (r.status !== "READY" || !r.doc)
     throw Error("Recipe is still being prepared.");
+  if (op === "createShareLink" && r.purposes && !r.purposes.family)
+    throw Error("The cook agreed to this recipe being private only.");
+  if (op === "addQuestion") {
+    const v = z
+      .object({
+        revision: z.number().int(),
+        question: z.string().trim().min(3).max(300),
+        questionHi: z.string().trim().min(1).max(300).optional(),
+      })
+      .parse(input);
+    if (v.revision !== r.revision)
+      throw Error("Recipe changed. Reload before saving.");
+    if (r.doc.puchoDadi.length >= 80)
+      throw Error("This recipe already has many open questions.");
+    r.doc.puchoDadi.push({
+      id: "ask-" + randomUUID().slice(0, 8),
+      kind: "other",
+      question: v.question,
+      questionHi: v.questionHi ?? v.question,
+      why: "Asked by " + actor + " in the notebook.",
+    });
+    await db.send(
+      new TransactWriteCommand({
+        TransactItems: [
+          ...(family ? [familyGuard(family)] : []),
+          {
+            Update: {
+              TableName: table,
+              Key: { id },
+              UpdateExpression: "SET doc=:doc,revision=:next,updatedAt=:at",
+              ConditionExpression: "revision=:prev AND #s=:ready",
+              ExpressionAttributeNames: { "#s": "status" },
+              ExpressionAttributeValues: {
+                ":doc": RecipeDocSchema.parse(r.doc),
+                ":next": r.revision + 1,
+                ":prev": r.revision,
+                ":ready": "READY",
+                ":at": new Date().toISOString(),
+              },
+            },
+          },
+          audit(
+            id,
+            actor,
+            "Added a question for " + (r.cookRelation || r.cookName),
+          ),
+        ],
+      }),
+    );
+    return { saved: true };
+  }
   if (op === "createShareLink" || op === "revokeShareLink") {
     const token = randomBytes(24).toString("base64url"),
       hash = op === "createShareLink" ? digest(token) : "";
@@ -724,16 +882,30 @@ async function handleRequest(event: unknown) {
       .parse(input);
     if (v.revision !== r.revision)
       throw Error("Recipe changed. Reload before saving.");
+    let confirmedLine: string | undefined,
+      before: string | undefined,
+      confirmedValue: string | undefined;
     if (v.title) r.doc.title = v.title;
     if (v.correction) {
       const i = r.doc.ingredients.find((i) => i.id === v.correction?.id);
       if (!i) throw Error("Ingredient unavailable");
+      before = i.confirmed
+        ? i.confirmed.value + " " + i.confirmed.unit
+        : i.estimate.low + "–" + i.estimate.high + " " + i.estimate.unit;
+      confirmedValue = v.correction.value + " " + v.correction.unit;
+      confirmedLine = i.name + " confirmed as " + confirmedValue;
       i.confirmed = {
         value: v.correction.value,
         unit: v.correction.unit,
         by: "family",
+        name: actor,
         at: new Date().toISOString(),
       };
+      const evidence = (i.evidence ?? []).filter((e) => e.kind !== "family");
+      i.evidence = [
+        ...evidence,
+        { kind: "family", by: actor, at: i.confirmed.at },
+      ];
     }
     await db.send(
       new TransactWriteCommand({
@@ -760,13 +932,29 @@ async function handleRequest(event: unknown) {
           audit(
             id,
             actor,
-            v.correction
-              ? "Confirmed a family measure"
-              : "Updated the recipe title",
+            confirmedLine ?? "Renamed the recipe to " + r.doc.title,
+            confirmedLine ? { before, after: confirmedValue } : {},
           ),
         ],
       }),
     );
+    const confirmed = r.doc.ingredients.find((i) => i.id === v.correction?.id);
+    const term = confirmed?.said ? termOf(confirmed.said.text) : undefined;
+    if (confirmed?.confirmed && term && r.familyId && r.cookId)
+      await recordAndaaz(r.familyId, {
+        cookId: r.cookId,
+        term,
+        ingredientClass: classify(confirmed.name),
+        value: confirmed.confirmed.value,
+        unit: confirmed.confirmed.unit,
+        at: confirmed.confirmed.at,
+        example: confirmed.name,
+      }).catch((e) =>
+        log.warn("Dictionary update skipped", {
+          recipeId: id,
+          error: String(e),
+        }),
+      );
     return { saved: true };
   }
   throw Error("Unsupported operation");

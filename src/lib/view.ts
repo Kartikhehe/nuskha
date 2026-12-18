@@ -6,6 +6,7 @@ export type Card = {
   cookRelation: string;
   status: string;
   createdAt: string;
+  answeredAt?: string;
   hero?: string;
 };
 export type Notebook = {
@@ -21,6 +22,10 @@ export type Notebook = {
   captions?: string;
   alignmentUrl?: string;
   images: Record<string, string>;
+  audio?: Record<string, string>;
+  hasAnswerLink?: boolean;
+  videoRemoved?: boolean;
+  purposes?: { recipe: true; family: boolean; keepVideo: boolean };
   hasShare?: boolean;
   role?: "owner" | "editor" | "viewer";
   familyId?: string;

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { KitSchema } from "./andaaz";
 export const roleSchema = z.enum(["owner", "editor", "viewer"]);
 export type FamilyRole = z.infer<typeof roleSchema>;
 export const familyInfo = z.object({
@@ -21,6 +22,7 @@ export const familyDetail = familyInfo.extend({
       languages: z.array(z.string()),
     }),
   ),
+  kit: KitSchema.optional(),
 });
 export const roleAllows = (
   role: FamilyRole | undefined,

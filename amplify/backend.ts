@@ -21,6 +21,7 @@ import { auth } from "./auth/resource";
 import { data } from "./data/resource";
 import { storage } from "./storage/resource";
 import { api, worker } from "./functions/resource";
+import { addObservability } from "./observability";
 const b = defineBackend({ auth, data, storage, api, worker });
 const userPool = b.auth.resources.cfnResources.cfnUserPool;
 userPool.addPropertyOverride("Policies.PasswordPolicy.MinimumLength", 10);
@@ -63,8 +64,10 @@ for (const fn of [b.api, b.worker]) {
   fn.addEnvironment("RECIPE_TABLE", recipe.tableName);
   recipe.grantReadWriteData(fn.resources.lambda);
 }
-b.api.addEnvironment("LEDGER_TABLE", ledger.tableName);
-ledger.grantReadWriteData(b.api.resources.lambda);
+for (const fn of [b.api, b.worker]) {
+  fn.addEnvironment("LEDGER_TABLE", ledger.tableName);
+  ledger.grantReadWriteData(fn.resources.lambda);
+}
 b.api.addEnvironment("MACHINE_ARN", arn("states", "stateMachine", name));
 b.api.addEnvironment("GLOBAL_DAILY_CAP", process.env.GLOBAL_DAILY_CAP ?? "60");
 const add = (role: iam.IGrantable, actions: string[], resources: string[]) =>
@@ -127,18 +130,37 @@ add(
       "arn:aws:bedrock:*::foundation-model/" + m.replace(/^(global|us)\./, ""),
     ]),
 );
+// The notebook API answers "Ask the recipe" questions with the same models.
+add(
+  b.api.resources.lambda,
+  ["bedrock:InvokeModel"],
+  models
+    .split(",")
+    .flatMap((m) => [
+      "arn:aws:bedrock:" +
+        scope.region +
+        ":" +
+        scope.account +
+        ":inference-profile/" +
+        m,
+      "arn:aws:bedrock:*::foundation-model/" + m.replace(/^(global|us)\./, ""),
+    ]),
+);
+b.api.addEnvironment("NOVA_MODEL_IDS", models);
+// Polly has no resource-level permissions for SynthesizeSpeech.
+add(b.api.resources.lambda, ["polly:SynthesizeSpeech"], ["*"]);
 add(b.worker.resources.lambda, ["mediaconvert:Probe"], ["*"]);
 add(
   b.worker.resources.lambda,
   ["transcribe:StartTranscriptionJob", "transcribe:GetTranscriptionJob"],
-  [
+  ["recipe-*", "answer-*"].map((resourceName) =>
     scope.formatArn({
       service: "transcribe",
       resource: "transcription-job",
-      resourceName: "recipe-*",
+      resourceName,
       arnFormat: ArnFormat.SLASH_RESOURCE_NAME,
     }),
-  ],
+  ),
 );
 bucket.addLifecycleRule({
   id: "TranscriptExpiry",
@@ -172,8 +194,15 @@ const invoke = (id: string, op: string, resultPath: string = "$") =>
     resultPath,
     retryOnServiceExceptions: true,
   });
-const failed = invoke("Mark failed", "failed"),
-  gate = invoke("Check recording", "gate"),
+const failed = invoke("Mark failed", "failed");
+// End a failed recipe as a failed execution, so metrics and alarms see it.
+failed.next(
+  new sf.Fail(pipeline, "Recipe failed", {
+    error: "RecipeFailed",
+    cause: "A processing stage failed; the recipe is marked FAILED.",
+  }),
+);
+const gate = invoke("Check recording", "gate"),
   parallel = new sf.Parallel(pipeline, "Listen and watch", {
     resultPath: sf.JsonPath.DISCARD,
   });
@@ -257,6 +286,56 @@ const machine = new sf.StateMachine(pipeline, "Pipeline", {
   tracingEnabled: true,
 });
 serviceRole.grantPassRole(machine.role);
+
+// The cook's voice answers: transcribe her clip, then merge it into the recipe.
+const answerName = name.replace("pipeline", "answers");
+const answerArn = arn("states", "stateMachine", answerName);
+const answerStep = (id: string, op: string, resultPath: string) =>
+  new tasks.LambdaInvoke(pipeline, id, {
+    lambdaFunction: b.worker.resources.lambda,
+    payload: sf.TaskInput.fromObject({ op, "answerId.$": "$.answerId" }),
+    payloadResponseOnly: true,
+    resultPath,
+    retryOnServiceExceptions: true,
+  });
+const answerFailed = answerStep(
+  "Mark answer failed",
+  "answerFailed",
+  sf.JsonPath.DISCARD,
+);
+answerFailed.next(new sf.Fail(pipeline, "Answer failed"));
+const hear = answerStep(
+    "Transcribe answer",
+    "answerTranscribe",
+    sf.JsonPath.DISCARD,
+  ),
+  listen = new sf.Wait(pipeline, "Wait for answer speech", {
+    time: sf.WaitTime.duration(Duration.seconds(5)),
+  }),
+  heard = answerStep("Check answer transcript", "answerPoll", "$.speech"),
+  file = answerStep(
+    "Merge answer into recipe",
+    "answerMerge",
+    sf.JsonPath.DISCARD,
+  );
+for (const state of [hear, heard, file])
+  state.addCatch(answerFailed, { resultPath: "$.error" });
+hear
+  .next(listen)
+  .next(heard)
+  .next(
+    new sf.Choice(pipeline, "Answer transcript ready")
+      .when(sf.Condition.stringEquals("$.speech.status", "COMPLETED"), file)
+      .otherwise(listen),
+  );
+const answers = new sf.StateMachine(pipeline, "Answers", {
+  stateMachineName: answerName,
+  definitionBody: sf.DefinitionBody.fromChainable(hear),
+  timeout: Duration.minutes(10),
+  tracingEnabled: true,
+});
+b.api.addEnvironment("ANSWER_MACHINE_ARN", answerArn);
+add(b.api.resources.lambda, ["states:StartExecution"], [answerArn]);
 
 const eraseName = name.replace("pipeline", "erase");
 const eraseArn = arn("states", "stateMachine", eraseName);
@@ -355,6 +434,15 @@ const guard = new bedrock.CfnGuardrail(scope, "NotebookGuardrail", {
 const version = new bedrock.CfnGuardrailVersion(scope, "SpeechPolicyV1", {
   guardrailIdentifier: guard.attrGuardrailId,
 });
+addObservability(b.createStack("observability"), {
+  pipeline: machine,
+  answers,
+  worker: b.worker.resources.lambda,
+  api: b.api.resources.lambda,
+  guardrailId: guard.attrGuardrailId,
+  guardrailVersion: version.attrVersion,
+  alertEmail: process.env.ALERT_EMAIL,
+});
 for (const fn of [b.api, b.worker]) {
   fn.addEnvironment("GUARDRAIL_ID", guard.attrGuardrailId);
   fn.addEnvironment("GUARDRAIL_VERSION", version.attrVersion);
@@ -363,15 +451,17 @@ for (const fn of [b.api, b.worker]) {
     ["bedrock:ApplyGuardrail"],
     [
       guard.attrGuardrailArn,
-      guardProfile,
-      scope.formatArn({
-        service: "bedrock",
-        region: "*",
-        account: "",
-        resource: "guardrail-profile",
-        resourceName: "us.guardrail.v1:0",
-        arnFormat: ArnFormat.SLASH_RESOURCE_NAME,
-      }),
+      // The US guardrail profile routes to these Regions; each needs the
+      // profile ARN with this account's ID.
+      ...["us-east-1", "us-east-2", "us-west-2"].map((region) =>
+        scope.formatArn({
+          service: "bedrock",
+          region,
+          resource: "guardrail-profile",
+          resourceName: "us.guardrail.v1:0",
+          arnFormat: ArnFormat.SLASH_RESOURCE_NAME,
+        }),
+      ),
     ],
   );
 }

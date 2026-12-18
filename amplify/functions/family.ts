@@ -8,6 +8,14 @@ import {
 import { z } from "zod";
 import { db, ledger, type Row } from "./db";
 import { roleAllows, roleSchema, type FamilyRole } from "../../src/lib/family";
+import {
+  EntrySchema,
+  KitSchema,
+  updateEntry,
+  type AndaazEntry,
+  type IngredientClass,
+  type Kit,
+} from "../../src/lib/andaaz";
 type Write = NonNullable<TransactWriteCommandInput["TransactItems"]>[number];
 type Member = { id: string; label: string; role: FamilyRole };
 type Invite = {
@@ -25,6 +33,7 @@ type Family = {
   members: Member[];
   invites: Invite[];
   cooks: Cook[];
+  kit?: Kit;
 };
 const hash = (token: string) =>
   createHash("sha256").update(token).digest("hex");
@@ -137,7 +146,68 @@ export const familyOperations = [
   "revokeInvite",
   "changeMember",
   "addCook",
+  "saveKit",
+  "getDictionary",
 ];
+const entryId = (f: string, cook: string, cls: string, term: string) =>
+  "andaaz:" + f + ":" + cook + ":" + cls + ":" + term;
+
+/** Read every learned measure for a family, optionally for one cook. */
+export async function dictionary(familyId: string, cookId?: string) {
+  return (await scoped("dict:" + familyId))
+    .map((item) => EntrySchema.safeParse(item))
+    .flatMap((r) => (r.success ? [r.data] : []))
+    .filter((e) => !cookId || e.cookId === cookId);
+}
+
+/**
+ * Fold a confirmed amount into the cook's dictionary. Conflicting writes are
+ * retried from a fresh read; an incomparable unit leaves the entry alone.
+ */
+export async function recordAndaaz(
+  familyId: string,
+  next: Parameters<typeof updateEntry>[1],
+) {
+  const id = entryId(familyId, next.cookId, next.ingredientClass, next.term);
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const current = await read(id);
+    const parsed = current ? EntrySchema.safeParse(current) : undefined;
+    const entry = updateEntry(parsed?.success ? parsed.data : undefined, next);
+    if (!entry) return undefined;
+    try {
+      await db.send(
+        new TransactWriteCommand({
+          TransactItems: [
+            {
+              Put: {
+                TableName: ledger,
+                Item: {
+                  ...entry,
+                  id,
+                  familyId,
+                  scopeKey: "dict:" + familyId,
+                  rank: next.cookId + "#" + next.term,
+                },
+                ConditionExpression: current
+                  ? "n=:n"
+                  : "attribute_not_exists(id)",
+                ...(current && {
+                  ExpressionAttributeValues: { ":n": current.n },
+                }),
+              },
+            },
+          ],
+        }),
+      );
+      return entry;
+    } catch (e) {
+      if (!(e instanceof Error && e.name === "TransactionCanceledException"))
+        throw e;
+    }
+  }
+  return undefined;
+}
+export type { AndaazEntry, IngredientClass };
 export async function familyRequest(op: string, input: unknown, user: string) {
   if (op === "listFamilies") return myFamilies(user);
   if (op === "createFamily") {
@@ -206,7 +276,21 @@ export async function familyRequest(op: string, input: unknown, user: string) {
               .map(({ id, role, expires }) => ({ id, role, expires }))
           : [],
       cooks: f.cooks,
+      kit: f.kit,
     };
+  if (op === "getDictionary")
+    return (await dictionary(f.key)).map((e) => ({
+      ...e,
+      cook: f.cooks.find((c) => c.id === e.cookId)?.name ?? "Family cook",
+      relation: f.cooks.find((c) => c.id === e.cookId)?.relation ?? "",
+    }));
+  if (op === "saveKit") {
+    if (!roleAllows(role, "edit"))
+      throw Error("Only an owner or editor can change the kitchen kit.");
+    f.kit = KitSchema.parse((input as { kit?: unknown }).kit);
+    await tx([update(f), audit(f.key, actor, "Updated the kitchen kit")]);
+    return { saved: true };
+  }
   if (!roleAllows(role, "manage"))
     throw Error("Only a family owner can do that.");
   if (op === "createInvite") {
@@ -306,5 +390,8 @@ export async function removeMemberships(user: string) {
       del(edge(f.key, user)),
       ...revoke.map((i) => del("invite:" + i.id)),
     ]);
+    if (!f.members.length)
+      for (const e of await dictionary(f.key))
+        await tx([del(entryId(f.key, e.cookId, e.ingredientClass, e.term))]);
   }
 }

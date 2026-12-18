@@ -33,6 +33,8 @@ import {
 import { ask, modelIds, modelUnavailable } from "./nova";
 import { buildAlignment, migrateEvidence } from "../../src/lib/timeline";
 import { screenSpeech } from "./guard";
+import { readFamily, dictionary } from "./family";
+import { applyLearned, kitPrompt } from "../../src/lib/andaaz";
 import { reviewEvidence, evidenceDraft } from "./evidence";
 export async function measureRecipe(r: Row) {
   const root = frameRoot(r),
@@ -40,6 +42,9 @@ export async function measureRecipe(r: Row) {
       JSON.parse(await objectText(rawRoot(r) + "words.json")),
     );
   const { segments, ignored } = await screenSpeech(rawSegments);
+  const family = r.familyId ? await readFamily(r.familyId) : undefined;
+  const learned =
+    family && r.cookId ? await dictionary(family.key, r.cookId) : [];
   const watch = z
     .object({
       value: z.object({ actions: z.array(ActionSchema) }),
@@ -97,6 +102,22 @@ export async function measureRecipe(r: Row) {
       callback: () => JSON.stringify(hits),
     }),
     tool({
+      name: "get_cook_dictionary",
+      description:
+        "This cook's learned household measures, built from family confirmations. Entries with n of 2 or more are applied automatically after submission.",
+      inputSchema: empty,
+      callback: () =>
+        JSON.stringify(
+          learned.map(({ term, ingredientClass, mean, unit, n }) => ({
+            term,
+            ingredientClass,
+            mean,
+            unit,
+            n,
+          })),
+        ),
+    }),
+    tool({
       name: "convert_units",
       description:
         "Convert compatible kitchen volumes, preserving unknown densities.",
@@ -149,10 +170,19 @@ export async function measureRecipe(r: Row) {
             question +
             ". Speech: " +
             JSON.stringify(speech) +
-            '. Return {"measurable":boolean,"estimate":null or {low,high,unit,confidence,method,evidenceT,reasoning}}. Units g, ml, tbsp, tsp, cup, pinch, piece. Explicitly measured spoken amounts take precedence. Qualify any household defaults. A teaspoon is 5 ml, tablespoon 15 ml; a katori may be around 150 ml but sizes vary. Never infer a mass without a reference. Use the supplied frame times.',
+            '. Return {"measurable":boolean,"estimate":null or {low,high,unit,confidence,method,evidenceT,reasoning}}. Units g, ml, tbsp, tsp, cup, pinch, piece. Explicitly measured spoken amounts take precedence. Qualify any household defaults. A teaspoon is 5 ml, tablespoon 15 ml. ' +
+            kitPrompt(family?.kit) +
+            " Never infer a mass without a reference. Use the supplied frame times.",
           media,
           r.id,
-        );
+        ).catch((error: unknown) => {
+          // One unreadable look should become a question, not a failed recipe.
+          if (error instanceof Error && !("$metadata" in error))
+            return undefined;
+          throw error;
+        });
+        if (!result)
+          return "These frames could not be read. Ask the cook about this amount.";
         models.add(result.modelId);
         const e = result.value.estimate;
         return JSON.stringify(
@@ -331,6 +361,13 @@ export async function measureRecipe(r: Row) {
   }
   const timeline = buildAlignment(segments, aligned);
   await put(root + "alignment.json", JSON.stringify(timeline));
+  if (learned.length)
+    submitted = applyLearned(
+      submitted,
+      timeline.segments,
+      learned,
+      r.cookRelation || r.cookName,
+    );
   submitted = migrateEvidence(submitted, timeline, toFrame);
   if (submitted.v !== 2)
     throw Error(

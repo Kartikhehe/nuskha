@@ -48,6 +48,10 @@ export type Row = {
   updatedAt: string;
   failureReason?: string;
   heroFrameKey?: string;
+  answerDigest?: string;
+  answeredAt?: string;
+  purposes?: { recipe: true; family: boolean; keepVideo: boolean };
+  videoRemoved?: boolean;
 };
 export async function readRow(id: string) {
   return (
