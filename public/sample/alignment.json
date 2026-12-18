@@ -1,0 +1,92 @@
+{
+  "segments": [],
+  "actions": [
+    {
+      "id": "action-0",
+      "t": 0,
+      "text": "A blender and a chalkboard with ingredients are shown on a table."
+    },
+    {
+      "id": "action-1",
+      "t": 5,
+      "text": "Water is poured into the blender.",
+      "ingredients": ["water"],
+      "unmatched": true
+    },
+    {
+      "id": "action-2",
+      "t": 7,
+      "text": "Carrots are added to the blender.",
+      "ingredients": ["water", "carrots"],
+      "unmatched": true
+    },
+    {
+      "id": "action-3",
+      "t": 13,
+      "text": "Beetroot is added to the blender.",
+      "ingredients": ["water", "carrots", "beetroot"],
+      "unmatched": true
+    },
+    {
+      "id": "action-4",
+      "t": 16,
+      "text": "Apples are added to the blender.",
+      "ingredients": ["water", "carrots", "beetroot", "apples"],
+      "unmatched": true
+    },
+    {
+      "id": "action-5",
+      "t": 18,
+      "text": "Lemon juice is added to the blender.",
+      "ingredients": ["water", "carrots", "beetroot", "apples", "lemon juice"],
+      "unmatched": true
+    },
+    {
+      "id": "action-6",
+      "t": 20,
+      "text": "Ginger is added to the blender.",
+      "ingredients": [
+        "water",
+        "carrots",
+        "beetroot",
+        "apples",
+        "lemon juice",
+        "ginger"
+      ],
+      "unmatched": true
+    },
+    {
+      "id": "action-7",
+      "t": 25,
+      "text": "The blender is turned on and the ingredients are blended into a red juice.",
+      "ingredients": [
+        "water",
+        "carrots",
+        "beetroot",
+        "apples",
+        "lemon juice",
+        "ginger"
+      ],
+      "unmatched": true
+    },
+    {
+      "id": "action-8",
+      "t": 42,
+      "text": "The red juice is poured into a glass.",
+      "ingredients": [
+        "water",
+        "carrots",
+        "beetroot",
+        "apples",
+        "lemon juice",
+        "ginger"
+      ],
+      "unmatched": true
+    },
+    {
+      "id": "action-9",
+      "t": 65,
+      "text": "The video ends with a blue screen displaying a website link."
+    }
+  ]
+}

@@ -14,7 +14,7 @@
   "cookName": "The Daily Vitamin",
   "cookRelation": "Cook",
   "doc": {
-    "v": 1,
+    "v": 2,
     "title": "Beet, carrot, apple and ginger juice",
     "servings": 1,
     "totalMinutes": 0,
@@ -24,6 +24,13 @@
     "speechDetected": false,
     "ingredients": [
       {
+        "evidence": [
+          {
+            "kind": "frame",
+            "t": 18,
+            "frameKey": "cue-2"
+          }
+        ],
         "id": "ingredient-2",
         "name": "Visible apple chunks",
         "estimate": {
@@ -40,6 +47,13 @@
     ],
     "steps": [
       {
+        "evidence": [
+          {
+            "kind": "frame",
+            "t": 7,
+            "frameKey": "frame-7"
+          }
+        ],
         "id": "step-1",
         "order": 1,
         "title": "Start with water",
@@ -49,6 +63,13 @@
         "ingredientIds": []
       },
       {
+        "evidence": [
+          {
+            "kind": "frame",
+            "t": 13,
+            "frameKey": "frame-13"
+          }
+        ],
         "id": "step-2",
         "order": 2,
         "title": "Add beet and carrots",
@@ -58,6 +79,13 @@
         "ingredientIds": []
       },
       {
+        "evidence": [
+          {
+            "kind": "frame",
+            "t": 18,
+            "frameKey": "cue-2"
+          }
+        ],
         "id": "step-3",
         "order": 3,
         "title": "Add the apple",
@@ -75,6 +103,13 @@
         }
       },
       {
+        "evidence": [
+          {
+            "kind": "frame",
+            "t": 18,
+            "frameKey": "frame-18"
+          }
+        ],
         "id": "step-4",
         "order": 4,
         "title": "Finish loading the jug",
@@ -84,6 +119,13 @@
         "ingredientIds": []
       },
       {
+        "evidence": [
+          {
+            "kind": "frame",
+            "t": 31,
+            "frameKey": "cue-6"
+          }
+        ],
         "id": "step-5",
         "order": 5,
         "title": "Blend until smooth",
@@ -99,6 +141,13 @@
         }
       },
       {
+        "evidence": [
+          {
+            "kind": "frame",
+            "t": 58,
+            "frameKey": "cue-8"
+          }
+        ],
         "id": "step-6",
         "order": 6,
         "title": "Pour into a glass",
@@ -117,35 +166,35 @@
     "puchoDadi": [
       {
         "id": "q-0",
-        "t": 9,
-        "kind": "unmeasurable",
         "question": "How much water went into the blender?",
         "questionHi": "मिक्सर में कितना पानी डाला था?",
-        "why": "The board names the ingredient. Its full quantity cannot be read from the recording."
+        "why": "The board names the ingredient. Its full quantity cannot be read from the recording.",
+        "t": 9,
+        "kind": "unmeasurable"
       },
       {
         "id": "q-1",
-        "t": 12,
-        "kind": "unmeasurable",
         "question": "How much beet and carrot did you use?",
         "questionHi": "चुकंदर और गाजर कितनी ली थी?",
-        "why": "The board names the ingredient. Its full quantity cannot be read from the recording."
+        "why": "The board names the ingredient. Its full quantity cannot be read from the recording.",
+        "t": 12,
+        "kind": "unmeasurable"
       },
       {
         "id": "q-2",
-        "t": 17,
-        "kind": "unmeasurable",
         "question": "How much whole apple did those pieces come from?",
         "questionHi": "इन टुकड़ों के लिए कितना सेब लिया था?",
-        "why": "The board names the ingredient. Its full quantity cannot be read from the recording."
+        "why": "The board names the ingredient. Its full quantity cannot be read from the recording.",
+        "t": 17,
+        "kind": "unmeasurable"
       },
       {
         "id": "q-3",
-        "t": 20,
-        "kind": "unmeasurable",
         "question": "How much lemon and ginger did you add?",
         "questionHi": "नींबू और अदरक कितनी डाली थी?",
-        "why": "The board names the ingredient. Its full quantity cannot be read from the recording."
+        "why": "The board names the ingredient. Its full quantity cannot be read from the recording.",
+        "t": 20,
+        "kind": "unmeasurable"
       }
     ],
     "alignment": {
@@ -168,8 +217,12 @@
     "cue-6": "/sample/cue-6.jpg",
     "cue-7": "/sample/cue-7.jpg",
     "cue-8": "/sample/cue-8.jpg",
-    "cue-9": "/sample/cue-9.jpg"
+    "cue-9": "/sample/cue-9.jpg",
+    "frame-7": "/sample/frame-7.jpg",
+    "frame-13": "/sample/frame-13.jpg",
+    "frame-18": "/sample/frame-18.jpg"
   },
   "video": "/sample/recording.mp4",
-  "captions": "/sample/captions.vtt"
+  "captions": "/sample/captions.vtt",
+  "alignmentUrl": "/sample/alignment.json"
 }
