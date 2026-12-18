@@ -8,4 +8,7 @@ export const auth = defineAuth({
     }),
   },
   passwordlessOptions: { preferredChallenge: "EMAIL_OTP" },
+  // Reviewers who read "Report this page" reports. Membership is added by
+  // hand with the AWS CLI; nobody can join it from the app.
+  groups: ["admins"],
 });

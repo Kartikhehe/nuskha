@@ -44,6 +44,13 @@ export type Row = {
   executionArn?: string;
   doc?: RecipeDoc;
   shareDigest?: string;
+  // Set for links made with face blurring; absent on older links.
+  shareOptions?: {
+    clips: boolean;
+    expiresAt: number;
+    faces: number;
+    images: number;
+  };
   createdAt: string;
   updatedAt: string;
   failureReason?: string;

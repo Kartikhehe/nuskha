@@ -99,11 +99,14 @@ const schema = a.schema({
   speak: query(),
   getConsent: query(),
   getDictionary: query(),
+  listReports: query(),
+  resolveReport: mutation(),
   getSharedRecipe: guestQuery(),
   getAnswerQuestions: guestQuery(),
   answerStatus: guestQuery(),
   beginAnswer: guestMutation(),
   submitAnswer: guestMutation(),
+  reportPage: guestMutation(),
 });
 export type Schema = ClientSchema<typeof schema>;
 export const data = defineData({

@@ -1,6 +1,5 @@
-import { CopyObjectCommand } from "@aws-sdk/client-s3";
-import { createHash } from "node:crypto";
-import { type Row, signed, frameRoot, s3, bucket } from "./db";
+import { type Row, signed, frameRoot } from "./db";
+import { publicKey } from "./share";
 import type { Notebook } from "../../src/lib/view";
 import { mapEvidenceKeys } from "../../src/lib/timeline";
 export async function present(r: Row, shared: boolean): Promise<Notebook> {
@@ -14,6 +13,15 @@ export async function present(r: Row, shared: boolean): Promise<Notebook> {
     images: {},
     ...(!shared && {
       hasShare: !!r.shareDigest,
+      share:
+        r.shareDigest && r.shareOptions
+          ? {
+              expiresAt: r.shareOptions.expiresAt,
+              clips: r.shareOptions.clips,
+              faces: r.shareOptions.faces,
+              images: r.shareOptions.images,
+            }
+          : undefined,
       hasAnswerLink: !!r.answerDigest,
       failureReason: r.failureReason,
       videoRemoved: !!r.videoRemoved,
@@ -44,7 +52,7 @@ export async function present(r: Row, shared: boolean): Promise<Notebook> {
   }
   await Promise.all(
     [...aliases].map(async ([k, a]) => {
-      images[a] = await signed(shared ? publicKey(r.shareDigest!, k) : k);
+      images[a] = await signed(shared ? publicKey(r, k) : k);
     }),
   );
   for (const i of doc.ingredients)
@@ -85,7 +93,9 @@ export async function present(r: Row, shared: boolean): Promise<Notebook> {
     }),
   );
   if (shared) doc.provenance.transcribeJob = "Family recording";
-  const playable = !shared && !r.videoRemoved;
+  // A public link carries the recording only when the owner opted in.
+  const playable =
+    !r.videoRemoved && (!shared || r.shareOptions?.clips === true);
   return {
     ...base,
     doc,
@@ -100,38 +110,4 @@ export async function present(r: Row, shared: boolean): Promise<Notebook> {
       ? await signed(frameRoot(r) + "captions.vtt")
       : undefined,
   };
-}
-
-const publicKey = (hash: string, key: string) =>
-  "shared/" +
-  hash +
-  "/" +
-  createHash("sha256").update(key).digest("hex") +
-  ".jpg";
-export async function prepareShare(r: Row, hash: string) {
-  const keys = new Set<string>();
-  for (const i of r.doc?.ingredients ?? [])
-    if (i.estimate.evidenceFrameKey) keys.add(i.estimate.evidenceFrameKey);
-  for (const s of r.doc?.steps ?? [])
-    if (s.cue) {
-      keys.add(s.cue.readyFrameKey);
-      if (s.cue.notYetFrameKey) keys.add(s.cue.notYetFrameKey);
-    }
-  if (r.doc)
-    mapEvidenceKeys(structuredClone(r.doc), (k) => {
-      keys.add(k);
-      return k;
-    });
-  for (const key of keys) {
-    if (!key.startsWith(frameRoot(r)))
-      throw Error("Invalid evidence reference");
-    await s3.send(
-      new CopyObjectCommand({
-        Bucket: bucket,
-        CopySource:
-          bucket + "/" + key.split("/").map(encodeURIComponent).join("/"),
-        Key: publicKey(hash, key),
-      }),
-    );
-  }
 }

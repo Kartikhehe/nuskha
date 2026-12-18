@@ -69,7 +69,9 @@ import { classify, termOf } from "../../src/lib/andaaz";
 import { NOTICE_VERSION } from "../../src/lib/recipe";
 import { matchesContainer } from "../../src/lib/media";
 import { roleAllows } from "../../src/lib/family";
-import { present, prepareShare } from "./presentation";
+import { present } from "./presentation";
+import { prepareShare, shareRoot } from "./share";
+import { reportPage, adminRequest, isAdmin } from "./reports";
 import type { Stage } from "../../src/lib/view";
 const states = new SFNClient({}),
   machine = process.env.MACHINE_ARN!,
@@ -177,6 +179,7 @@ async function handleRequest(event: unknown) {
     return present(r, true);
   }
   if (guestAnswerOperations.includes(op)) return guestAnswerRequest(op, input);
+  if (op === "reportPage") return reportPage(input);
   const owner = z
     .string()
     .regex(/^[a-zA-Z0-9-]{1,128}$/)
@@ -187,6 +190,11 @@ async function handleRequest(event: unknown) {
     return requestErasure(owner, username);
   }
   if (await erasure(owner)) throw Error("Account deletion is in progress.");
+  if (op === "listReports" || op === "resolveReport") {
+    if (!isAdmin(ev.identity))
+      throw Error("Only Nuskha reviewers can do this.");
+    return adminRequest(op, input);
+  }
   if (familyOperations.includes(op)) return familyRequest(op, input, owner);
   if (op === "getProfile" || op === "saveProfile") {
     const key = { id: "profile:" + owner };
@@ -265,6 +273,7 @@ async function handleRequest(event: unknown) {
           status: r.status,
           createdAt: r.createdAt,
           answeredAt: r.answeredAt,
+          familyId: r.familyId,
           hero: r.heroFrameKey ? await signed(r.heroFrameKey) : undefined,
         })),
     );
@@ -809,7 +818,19 @@ async function handleRequest(event: unknown) {
   if (op === "createShareLink" || op === "revokeShareLink") {
     const token = randomBytes(24).toString("base64url"),
       hash = op === "createShareLink" ? digest(token) : "";
-    if (hash) await prepareShare(r, hash);
+    const options = z
+      .object({
+        // 0 keeps the link until it is revoked.
+        days: z.union([z.literal(7), z.literal(30), z.literal(0)]).default(7),
+        clips: z.boolean().default(false),
+      })
+      .parse(input);
+    if (options.clips && (r.videoRemoved || r.purposes?.keepVideo === false))
+      throw Error("The original video is no longer kept for this recipe.");
+    const expiresAt =
+      Math.floor(Date.now() / 1000) +
+      (options.days ? options.days : 100 * 365) * 86400;
+    const stats = hash ? await prepareShare(r, hash) : undefined;
     await db.send(
       new TransactWriteCommand({
         TransactItems: [
@@ -825,7 +846,9 @@ async function handleRequest(event: unknown) {
             Update: {
               TableName: table,
               Key: { id },
-              UpdateExpression: "SET shareDigest=:hash,revision=:next",
+              UpdateExpression: stats
+                ? "SET shareDigest=:hash,revision=:next,shareOptions=:options"
+                : "SET shareDigest=:hash,revision=:next REMOVE shareOptions",
               ConditionExpression: "revision=:prev AND #s=:ready",
               ExpressionAttributeNames: { "#s": "status" },
               ExpressionAttributeValues: {
@@ -833,6 +856,9 @@ async function handleRequest(event: unknown) {
                 ":next": r.revision + 1,
                 ":prev": r.revision,
                 ":ready": "READY",
+                ...(stats && {
+                  ":options": { clips: options.clips, expiresAt, ...stats },
+                }),
               },
             },
           },
@@ -844,7 +870,7 @@ async function handleRequest(event: unknown) {
                     Item: {
                       id: "share:" + hash,
                       recipeId: id,
-                      expiresAt: Math.floor(Date.now() / 1000) + 7 * 86400,
+                      expiresAt,
                     },
                   },
                 },
@@ -863,8 +889,11 @@ async function handleRequest(event: unknown) {
         ],
       }),
     );
-    if (r.shareDigest) await clear("shared/" + r.shareDigest + "/");
-    return { token: hash ? token : null };
+    if (r.shareDigest) {
+      await clear("shared/" + r.shareDigest + "/");
+      await clear(shareRoot(r, r.shareDigest));
+    }
+    return { token: hash ? token : null, ...stats };
   }
   if (op === "editRecipe") {
     const v = z

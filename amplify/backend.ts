@@ -149,6 +149,9 @@ add(
 b.api.addEnvironment("NOVA_MODEL_IDS", models);
 // Polly has no resource-level permissions for SynthesizeSpeech.
 add(b.api.resources.lambda, ["polly:SynthesizeSpeech"], ["*"]);
+// DetectFaces takes image bytes and has no resource-level permissions. It
+// finds faces to pixelate before frames go on a public family link.
+add(b.api.resources.lambda, ["rekognition:DetectFaces"], ["*"]);
 add(b.worker.resources.lambda, ["mediaconvert:Probe"], ["*"]);
 add(
   b.worker.resources.lambda,
@@ -514,6 +517,7 @@ const budget = new budgets.CfnBudget(scope, "MonthlySpend", {
         "Amazon Transcribe",
         "AWS Elemental MediaConvert",
         "Amazon Polly",
+        "Amazon Rekognition",
       ],
     },
   },
