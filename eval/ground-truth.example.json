@@ -1,0 +1,69 @@
+{
+  "notes": "EXAMPLE ONLY. These quantities are plausible amounts for a family-sized gajar ka halwa, written to show the file format. They were not measured from any recording. Copy this file to eval/ground-truth.json (or eval/private/) and replace every value with what you weighed or measured while filming.",
+  "recipe": "Gajar ka halwa",
+  "recordedOn": "2026-12-14",
+  "servings": 6,
+  "ingredients": [
+    {
+      "name": "carrot",
+      "aliases": ["gajar", "grated carrot"],
+      "value": 1000,
+      "unit": "g",
+      "spoken": "ek kilo gajar"
+    },
+    {
+      "name": "milk",
+      "aliases": ["doodh", "full-fat milk"],
+      "value": 1000,
+      "unit": "ml",
+      "spoken": "doodh daal do"
+    },
+    {
+      "name": "ghee",
+      "value": 3,
+      "unit": "tbsp",
+      "spoken": "thoda sa ghee"
+    },
+    {
+      "name": "sugar",
+      "aliases": ["chini"],
+      "value": 150,
+      "unit": "g",
+      "spoken": "swaad anusaar chini"
+    },
+    {
+      "name": "khoya",
+      "aliases": ["mawa"],
+      "value": 100,
+      "unit": "g",
+      "spoken": "thoda khoya"
+    },
+    {
+      "name": "green cardamom",
+      "aliases": ["elaichi"],
+      "value": 5,
+      "unit": "piece",
+      "spoken": "chaar paanch elaichi"
+    },
+    {
+      "name": "almonds",
+      "aliases": ["badam"],
+      "value": 12,
+      "unit": "piece",
+      "spoken": "mutthi bhar badam"
+    },
+    {
+      "name": "cashews",
+      "aliases": ["kaju"],
+      "value": 10,
+      "unit": "piece"
+    },
+    {
+      "name": "raisins",
+      "aliases": ["kishmish"],
+      "value": 1,
+      "unit": "tbsp",
+      "spoken": "thodi si kishmish"
+    }
+  ]
+}
