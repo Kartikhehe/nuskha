@@ -26,6 +26,7 @@ export const bookSchema = z.object({
   doc: RecipeDocSchema.optional(),
   video: z.string().optional(),
   captions: z.string().optional(),
+  alignmentUrl: z.string().optional(),
   images: z.record(z.string(), z.string()),
   hasShare: z.boolean().optional(),
   role: z.enum(["owner", "editor", "viewer"]).optional(),

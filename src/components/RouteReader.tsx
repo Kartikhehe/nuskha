@@ -5,7 +5,12 @@ const subscribe = () => () => {};
 export function RouteReader({ shared }: { shared: boolean }) {
   const key = useSyncExternalStore(
     subscribe,
-    () => location.pathname.split("/").filter(Boolean).at(-1) ?? "",
+    () => {
+      const parts = location.pathname.split("/").filter(Boolean);
+      return parts.at(-1) === "timeline"
+        ? (parts.at(-2) ?? "")
+        : (parts.at(-1) ?? "");
+    },
     () => "",
   );
   return !key ? (

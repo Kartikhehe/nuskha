@@ -2,6 +2,7 @@ import { mkdir, writeFile, rename, mkdtemp, rm } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { GetObjectCommand } from "@aws-sdk/client-s3";
+import { mapEvidenceKeys } from "../src/lib/timeline";
 import { RecipeDocSchema } from "../src/lib/recipe";
 import {
   readRow,
@@ -63,6 +64,14 @@ async function main() {
         if (s.cue.notYetFrameKey)
           s.cue.notYetFrameKey = await frame(s.cue.notYetFrameKey);
       }
+    const evidenceKeys = new Set<string>();
+    mapEvidenceKeys(doc, (k) => {
+      evidenceKeys.add(k);
+      return k;
+    });
+    for (const k of evidenceKeys) await frame(k);
+    mapEvidenceKeys(doc, (k) => map.get(k)!);
+    if (doc.v === 2) await copy(root + "alignment.json", "alignment.json");
     const video =
       "recording." +
       ({ "video/mp4": "mp4", "video/webm": "webm", "video/quicktime": "mov" }[
@@ -87,6 +96,7 @@ async function main() {
       cookRelation: row.cookRelation,
       doc,
       images,
+      alignmentUrl: doc.v === 2 ? "/sample/alignment.json" : undefined,
       video: "/sample/" + video,
       captions: "/sample/captions.vtt",
     };

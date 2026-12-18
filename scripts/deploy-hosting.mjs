@@ -30,6 +30,13 @@ const rules = ["recipe", "r"].flatMap((prefix) =>
     status: "200",
   })),
 );
+rules.unshift(
+  ...["/app/r/<key>/timeline/", "/app/r/<key>/timeline"].map((source) => ({
+    source,
+    target: "/app/r/view/timeline/index.html",
+    status: "200",
+  })),
+);
 const headers =
   "customHeaders:\n  - pattern: '**/*'\n    headers:\n" +
   securityHeaders

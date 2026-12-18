@@ -88,13 +88,13 @@ Voice-note answers to kitchen questions, more spoken languages, spoken steps wit
 
 ### Live authorization checks
 
-| Scenario | Sandbox result |
-| --- | --- |
-| Unrelated user opens or changes a recipe, reads a family or requests private media | Denied |
-| Viewer opens an assigned recipe and submits an edit | Read allowed, edit denied |
-| Editor invites someone or deletes the family recipe | Denied |
-| Reuse or revoke an invitation, then try to join | Denied |
-| Owner removes a viewer, who reopens the recipe | Denied |
-| Account deletion with a real uploaded original | Cognito user removed and exported S3 link stopped serving the original |
+| Scenario                                                                           | Sandbox result                                                         |
+| ---------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| Unrelated user opens or changes a recipe, reads a family or requests private media | Denied                                                                 |
+| Viewer opens an assigned recipe and submits an edit                                | Read allowed, edit denied                                              |
+| Editor invites someone or deletes the family recipe                                | Denied                                                                 |
+| Reuse or revoke an invitation, then try to join                                    | Denied                                                                 |
+| Owner removes a viewer, who reopens the recipe                                     | Denied                                                                 |
+| Account deletion with a real uploaded original                                     | Cognito user removed and exported S3 link stopped serving the original |
 
 The sandbox check uses three independent sign-ins. Run `npx tsx scripts/create-test-users.ts --sandbox`, then `RUN_AUTHZ=1 npx vitest run tests/security/authz.spec.ts`. The account-erasure check uses its own disposable fourth user.

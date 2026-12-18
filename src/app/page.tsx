@@ -22,7 +22,11 @@ async function samplePreview() {
         doc: RecipeDocSchema,
       })
       .parse(JSON.parse(await readFile("public/sample/recipe.json", "utf8")));
-    const cue = (data.doc.steps.find((s) => s.cue?.notYetFrameKey && /blend until/i.test(s.title)) ?? data.doc.steps.find((s) => s.cue?.notYetFrameKey))?.cue;
+    const cue = (
+      data.doc.steps.find(
+        (s) => s.cue?.notYetFrameKey && /blend until/i.test(s.title),
+      ) ?? data.doc.steps.find((s) => s.cue?.notYetFrameKey)
+    )?.cue;
     return cue
       ? {
           title: data.title,

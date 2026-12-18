@@ -19,6 +19,7 @@ export type Notebook = {
   doc?: RecipeDoc;
   video?: string;
   captions?: string;
+  alignmentUrl?: string;
   images: Record<string, string>;
   hasShare?: boolean;
   role?: "owner" | "editor" | "viewer";

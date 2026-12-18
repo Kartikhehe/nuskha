@@ -15,7 +15,20 @@ export const estimate = z
     reasoning: line,
   })
   .refine((e) => e.high >= e.low, "Invalid quantity range");
+export const EvidenceSchema = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("frame"), t: time, frameKey: z.string().min(1) }),
+  z.object({ kind: z.literal("speech"), t: time, segmentId: id }),
+  z.object({ kind: z.literal("family"), by: line, at: z.iso.datetime() }),
+  z.object({
+    kind: z.literal("dadi-answer"),
+    by: line,
+    at: z.iso.datetime(),
+    segmentId: id,
+  }),
+]);
+export type Evidence = z.infer<typeof EvidenceSchema>;
 const ingredient = z.object({
+  evidence: z.array(EvidenceSchema).min(1).optional(),
   id,
   name: line,
   nameHi: line.optional(),
@@ -31,6 +44,7 @@ const ingredient = z.object({
     .optional(),
 });
 const step = z.object({
+  evidence: z.array(EvidenceSchema).min(1).optional(),
   id,
   order: z.number().int().positive(),
   title: line,
@@ -54,7 +68,7 @@ const step = z.object({
 });
 export const RecipeDocSchema = z
   .object({
-    v: z.literal(1),
+    v: z.union([z.literal(1), z.literal(2)]),
     title: line,
     titleHi: line.optional(),
     servings: z.number().int().min(1).max(100),
@@ -91,6 +105,7 @@ export const RecipeDocSchema = z
       seenNotSaid: z.number().int().nonnegative(),
     }),
     provenance: z.object({
+      ignoredSegments: z.number().int().nonnegative().optional(),
       transcribeJob: line,
       models: z.array(line),
       agentTurns: z.number().int().nonnegative(),
@@ -98,6 +113,14 @@ export const RecipeDocSchema = z
     }),
   })
   .superRefine((doc, ctx) => {
+    if (
+      doc.v === 2 &&
+      [...doc.ingredients, ...doc.steps].some((line) => !line.evidence?.length)
+    )
+      ctx.addIssue({
+        code: "custom",
+        message: "Each line requires source evidence",
+      });
     const known = new Set(doc.ingredients.map((i) => i.id));
     const used = new Set(doc.steps.flatMap((s) => s.ingredientIds));
     if (

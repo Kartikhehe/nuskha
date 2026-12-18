@@ -1,5 +1,8 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { EvidenceTimeline } from "./EvidenceTimeline";
+import { features } from "@/config/features";
+import type { Evidence } from "@/lib/recipe";
 import Image from "next/image";
 import {
   Play,
@@ -40,11 +43,36 @@ export function Reader({
     [timer, setTimer] = useState<number | null>(null),
     [left, setLeft] = useState(0),
     [notice, setNotice] = useState("");
+  const [showTimeline, setShowTimeline] = useState(
+    () =>
+      typeof window !== "undefined" && location.pathname.includes("/timeline"),
+  );
+  const [playhead, setPlayhead] = useState(0);
   const player = useRef<HTMLVideoElement>(null),
     stop = useRef<number | undefined>(undefined),
     panel = useRef<HTMLDivElement>(null),
     touch = useRef(0),
     openButton = useRef<HTMLButtonElement>(null);
+  const seek = (t: number) => {
+    setPlayhead(t);
+    stop.current = undefined;
+    const v = player.current;
+    if (v) v.currentTime = t;
+  };
+  const inspect = (e?: Evidence[]) => {
+    const moment = e?.find((x) => "t" in x);
+    setShowTimeline(true);
+    if (moment && "t" in moment) seek(moment.t);
+    requestAnimationFrame(() =>
+      document.getElementById("evidence-timeline")?.focus(),
+    );
+  };
+  const why = (e?: Evidence[]) =>
+    features.timeline && e?.length ? (
+      <button className="text-link" onClick={() => inspect(e)}>
+        Why?
+      </button>
+    ) : null;
   const move = useCallback(
     (n: number) => {
       setStep((x) => Math.min(doc.steps.length - 1, Math.max(0, x + n)));
@@ -140,6 +168,7 @@ export function Reader({
       src={book.video}
       onTimeUpdate={() => {
         const v = player.current;
+        if (v) setPlayhead(v.currentTime);
         if (v && stop.current !== undefined && v.currentTime >= stop.current) {
           v.pause();
           stop.current = undefined;
@@ -237,6 +266,33 @@ export function Reader({
           </span>
         </div>
       </header>
+      {features.timeline && (
+        <>
+          <div className="row timeline-controls">
+            <button
+              className="secondary"
+              aria-expanded={showTimeline}
+              onClick={() => setShowTimeline((x) => !x)}
+            >
+              {showTimeline
+                ? "Hide evidence timeline"
+                : "Open evidence timeline"}
+            </button>
+            <span>
+              {
+                [...doc.ingredients, ...doc.steps].filter(
+                  (l) => l.evidence?.length,
+                ).length
+              }{" "}
+              of {doc.ingredients.length + doc.steps.length} lines have linked
+              evidence.
+            </span>
+          </div>
+          {showTimeline && (
+            <EvidenceTimeline book={book} playhead={playhead} seek={seek} />
+          )}
+        </>
+      )}
       <div className="notebook">
         <aside>
           <h2>The recording</h2>
@@ -274,6 +330,12 @@ export function Reader({
                 <Plus size={14} />
               </button>
             </div>
+          )}
+          {servings !== doc.servings && (
+            <p>
+              Bigger batches take longer. Watch for the cook’s cue when deciding
+              when it’s ready.
+            </p>
           )}
           {!doc.ingredients.length && (
             <p>Open the family questions below to check quantities.</p>
@@ -314,6 +376,7 @@ export function Reader({
                   alt={"Evidence for " + i.name}
                 />
                 <p>{e.reasoning}</p>
+                {why(i.evidence)}
                 {save && (
                   <form
                     className="stack"
@@ -386,6 +449,7 @@ export function Reader({
                   {s.quote.en}
                 </blockquote>
               )}
+              {why(s.evidence)}
               {clipButton(s)}
               {cue(s)}
             </article>

@@ -2,6 +2,7 @@ import { CopyObjectCommand } from "@aws-sdk/client-s3";
 import { createHash } from "node:crypto";
 import { type Row, signed, frameRoot, s3, bucket } from "./db";
 import type { Notebook } from "../../src/lib/view";
+import { mapEvidenceKeys } from "../../src/lib/timeline";
 export async function present(r: Row, shared: boolean): Promise<Notebook> {
   const base = {
     id: shared ? "shared" : r.id,
@@ -27,6 +28,10 @@ export async function present(r: Row, shared: boolean): Promise<Notebook> {
       requested.add(s.cue.readyFrameKey);
       if (s.cue.notYetFrameKey) requested.add(s.cue.notYetFrameKey);
     }
+  mapEvidenceKeys(doc, (k) => {
+    requested.add(k);
+    return k;
+  });
   let offset = 0;
   const aliases = new Map<string, string>();
   for (const key of requested) {
@@ -48,11 +53,16 @@ export async function present(r: Row, shared: boolean): Promise<Notebook> {
       if (s.cue.notYetFrameKey)
         s.cue.notYetFrameKey = aliases.get(s.cue.notYetFrameKey);
     }
+  mapEvidenceKeys(doc, (k) => aliases.get(k)!);
   if (shared) doc.provenance.transcribeJob = "Family recording";
   return {
     ...base,
     doc,
     images,
+    alignmentUrl:
+      !shared && doc.v === 2
+        ? await signed(frameRoot(r) + "alignment.json")
+        : undefined,
     video: shared ? undefined : await signed(r.videoKey),
     captions: shared ? undefined : await signed(frameRoot(r) + "captions.vtt"),
   };
@@ -73,6 +83,11 @@ export async function prepareShare(r: Row, hash: string) {
       keys.add(s.cue.readyFrameKey);
       if (s.cue.notYetFrameKey) keys.add(s.cue.notYetFrameKey);
     }
+  if (r.doc)
+    mapEvidenceKeys(structuredClone(r.doc), (k) => {
+      keys.add(k);
+      return k;
+    });
   for (const key of keys) {
     if (!key.startsWith(frameRoot(r)))
       throw Error("Invalid evidence reference");
