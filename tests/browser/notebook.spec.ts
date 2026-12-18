@@ -129,9 +129,11 @@ test("the released sample loads its credited recording, real frames and open que
   await expect
     .poll(() => image.evaluate((el: HTMLImageElement) => el.naturalWidth))
     .toBeGreaterThan(0);
+  await page.getByRole("tab", { name: /^Pucho / }).click();
   await expect(page.getByRole("heading", { name: /^Pucho / })).toBeVisible();
+  await page.getByRole("tab", { name: "Recipe" }).click();
   await page.getByRole("button", { name: "Start Cook Mode" }).click();
   await expect(page.getByRole("dialog", { name: "Cook Mode" })).toBeVisible();
   await page.getByRole("button", { name: "Next step" }).click();
-  await expect(page.getByRole("dialog")).toContainText("STEP 2");
+  await expect(page.getByRole("dialog")).toContainText(/Step 2 of/i);
 });
