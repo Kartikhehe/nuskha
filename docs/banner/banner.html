@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <style>
+      @font-face {
+        font-family: Fraunces;
+        src: url(../../node_modules/@fontsource-variable/fraunces/files/fraunces-latin-wght-normal.woff2);
+        font-weight: 100 900;
+      }
+      @font-face {
+        font-family: Fraunces;
+        font-style: italic;
+        src: url(../../node_modules/@fontsource-variable/fraunces/files/fraunces-latin-wght-italic.woff2);
+        font-weight: 100 900;
+      }
+      @font-face {
+        font-family: Manrope;
+        src: url(../../node_modules/@fontsource-variable/manrope/files/manrope-latin-wght-normal.woff2);
+        font-weight: 200 800;
+      }
+      @font-face {
+        font-family: Tiro;
+        src: url(../../node_modules/@fontsource/tiro-devanagari-hindi/files/tiro-devanagari-hindi-devanagari-400-normal.woff2);
+      }
+      html,
+      body {
+        margin: 0;
+        width: 1280px;
+        height: 400px;
+        background: #fbf6ee;
+        color: #2b1d14;
+        overflow: hidden;
+      }
+      .wrap {
+        display: grid;
+        grid-template-columns: 1.25fr 1fr;
+        height: 100%;
+        align-items: center;
+        padding: 0 72px;
+        box-sizing: border-box;
+        gap: 40px;
+      }
+      .eyebrow {
+        font: 700 14px Manrope;
+        letter-spacing: 0.18em;
+        color: #b8441a;
+        margin: 0 0 14px;
+      }
+      h1 {
+        font: 600 76px/0.98 Fraunces;
+        margin: 0;
+        letter-spacing: -0.02em;
+      }
+      h1 em {
+        font-style: italic;
+        color: #b8441a;
+        font-weight: 500;
+      }
+      p {
+        font: 500 20px/1.5 Manrope;
+        color: #6e5e50;
+        margin: 18px 0 0;
+        max-width: 560px;
+      }
+      .card {
+        background: #fffdf8;
+        border: 1px solid #e8dccb;
+        border-radius: 16px;
+        padding: 26px 28px;
+        box-shadow: 0 18px 40px #251d141a;
+        transform: rotate(-1.2deg);
+      }
+      .hi {
+        font: 28px Tiro;
+        margin: 0 0 14px;
+      }
+      .row {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        font: 600 18px Manrope;
+        margin: 10px 0;
+      }
+      .chip {
+        border-radius: 999px;
+        padding: 5px 14px;
+        font: 700 15px Manrope;
+      }
+      .est {
+        border: 2px dashed #e9a23b;
+        color: #684719;
+      }
+      .lrn {
+        border: 2px dotted #4f7a3a;
+        color: #36542e;
+      }
+      .ok {
+        background: #e0ead6;
+        border: 2px solid #4f7a3a;
+        color: #36542e;
+      }
+      .lanes {
+        margin-top: 18px;
+        position: relative;
+        height: 66px;
+      }
+      .lane {
+        position: absolute;
+        left: 0;
+        right: 0;
+        height: 2px;
+        background: #e8dccb;
+      }
+      .dot {
+        position: absolute;
+        width: 12px;
+        height: 12px;
+        border-radius: 50%;
+        margin: -5px 0 0 -6px;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <div>
+        <p class="eyebrow">ANDAAZ SE · A FAMILY RECIPE NOTEBOOK</p>
+        <h1>Every <em>thoda sa,</em><br />measured.</h1>
+        <p>
+          A cooking video becomes a recipe with evidence for every line, and the
+          cook answers what the video can’t, by voice.
+        </p>
+      </div>
+      <div class="card">
+        <p class="hi">थोड़ा सा घी · ek katori dahi</p>
+        <div class="row">
+          <span class="chip est">≈ 1 tsp</span> estimate from the frame
+        </div>
+        <div class="row">
+          <span class="chip lrn">1 tsp</span> her learned measure
+        </div>
+        <div class="row">
+          <span class="chip ok">1 cup ✓</span> confirmed by her voice
+        </div>
+        <div class="lanes">
+          <div class="lane" style="top: 8px"></div>
+          <div class="lane" style="top: 32px"></div>
+          <div class="lane" style="top: 56px"></div>
+          <span
+            class="dot"
+            style="top: 8px; left: 18%; background: #c94a17"
+          ></span
+          ><span
+            class="dot"
+            style="top: 32px; left: 24%; background: #4f7a3a"
+          ></span
+          ><span
+            class="dot"
+            style="top: 56px; left: 28%; background: #e9a23b"
+          ></span>
+          <span
+            class="dot"
+            style="top: 8px; left: 58%; background: #c94a17"
+          ></span
+          ><span
+            class="dot"
+            style="top: 32px; left: 63%; background: #4f7a3a"
+          ></span
+          ><span
+            class="dot"
+            style="top: 56px; left: 68%; background: #e9a23b"
+          ></span>
+        </div>
+      </div>
+    </div>
+  </body>
+</html>

@@ -10,6 +10,7 @@ export const measuredRuns = [
   { date: "2026-12-18", seconds: 269, usd: 0.1472 },
   { date: "2026-12-18", seconds: 269, usd: 0.1239 },
   { date: "2026-12-18", seconds: 269, usd: 0.1115 },
+  { date: "2026-12-18", seconds: 269, usd: 0.1226 },
 ] as const;
 
 export function measuredAverage() {
@@ -20,6 +21,7 @@ export function measuredAverage() {
         usd,
         inr: roundInr(usd * usdToInr.rate),
         runs: measuredRuns.length,
-        minutes: Math.round(measuredRuns[0].seconds / 60),
+        // Nearest half minute: 269 s reads as 4.5.
+        minutes: Math.round(measuredRuns[0].seconds / 30) / 2,
       };
 }
