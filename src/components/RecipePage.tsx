@@ -6,7 +6,8 @@ import { z } from "zod";
 import { FamilyRecipe } from "./FamilyRecipe";
 import { features } from "@/config/features";
 import { AuthGate } from "./AuthGate";
-import { Reader } from "./Reader";
+import { Reader, type ReaderActions } from "./Reader";
+import { askResultSchema } from "./reader/AskRecipe";
 import { bookSchema, request, message } from "@/lib/client";
 import type { Notebook, Stage } from "@/lib/view";
 const stageSchema = z.object({
@@ -114,6 +115,59 @@ function Owned({ id }: { id: string }) {
     );
     return () => clearInterval(t);
   }, [book, load]);
+  const saved = z.object({ saved: z.boolean() });
+  function actions(b: Notebook): ReaderActions {
+    const editor = b.role !== "viewer";
+    return {
+      save: editor
+        ? async (correction) => {
+            await request(
+              "editRecipe",
+              { id, revision: b.revision, correction },
+              saved,
+            );
+            await load();
+          }
+        : undefined,
+      ask: (question, mode) =>
+        request("askRecipe", { id, question, mode }, askResultSchema),
+      addQuestion: editor
+        ? async (question, questionHi) => {
+            await request(
+              "addQuestion",
+              { id, revision: b.revision, question, questionHi },
+              saved,
+            );
+            await load();
+          }
+        : undefined,
+      speak: async (stepId, lang) =>
+        (
+          await request(
+            "speak",
+            { id, stepId, lang },
+            z.object({ url: z.url() }),
+          )
+        ).url,
+      createAnswerLink: editor
+        ? async () => {
+            const r = await request(
+              "createAnswerLink",
+              { id },
+              z.object({ token: z.string() }),
+            );
+            void load();
+            return location.origin + "/pucho/" + r.token;
+          }
+        : undefined,
+      revokeAnswerLink: editor
+        ? async () => {
+            await request("revokeAnswerLink", { id }, saved);
+            await load();
+          }
+        : undefined,
+    };
+  }
   async function run(fn: () => Promise<unknown>) {
     setBusy(true);
     setError("");
@@ -143,17 +197,11 @@ function Owned({ id }: { id: string }) {
           {book.doc && book.status === "READY" ? (
             <Reader
               book={book}
-              save={
-                book.role === "viewer"
-                  ? undefined
-                  : async (correction) => {
-                      await request(
-                        "editRecipe",
-                        { id, revision: book.revision, correction },
-                        z.object({ saved: z.boolean() }),
-                      );
-                      await load();
-                    }
+              actions={actions(book)}
+              history={
+                features.family ? (
+                  <FamilyRecipe book={book} reload={load} />
+                ) : undefined
               }
             />
           ) : (
@@ -197,7 +245,9 @@ function Owned({ id }: { id: string }) {
             ["CHECKING", "PROCESSING", "FAILED"].includes(book.status)) && (
             <Timeline id={id} replay={query.get("replay") === "1"} />
           )}
-          {features.family && <FamilyRecipe book={book} reload={load} />}
+          {features.family && book.status !== "READY" && (
+            <FamilyRecipe book={book} reload={load} />
+          )}
           {book.role !== "viewer" && (
             <div className="panel stack">
               <h3>Family notebook settings</h3>
@@ -230,46 +280,47 @@ function Owned({ id }: { id: string }) {
                       Save title
                     </button>
                   </form>
-                  {book.role !== "editor" && (
-                    <div className="row">
-                      <button
-                        className="secondary"
-                        disabled={busy}
-                        onClick={() =>
-                          void run(async () => {
-                            const r = await request(
-                              "createShareLink",
-                              { id },
-                              z.object({ token: z.string() }),
-                            );
-                            setShare(location.origin + "/r/" + r.token);
-                          })
-                        }
-                      >
-                        {book.hasShare
-                          ? "Replace share link"
-                          : "Create family share link"}
-                      </button>
-                      {book.hasShare && (
+                  {book.role !== "editor" &&
+                    book.purposes?.family !== false && (
+                      <div className="row">
                         <button
                           className="secondary"
                           disabled={busy}
                           onClick={() =>
                             void run(async () => {
-                              await request(
-                                "revokeShareLink",
+                              const r = await request(
+                                "createShareLink",
                                 { id },
-                                z.unknown(),
+                                z.object({ token: z.string() }),
                               );
-                              setShare("");
+                              setShare(location.origin + "/r/" + r.token);
                             })
                           }
                         >
-                          Revoke link
+                          {book.hasShare
+                            ? "Replace share link"
+                            : "Create family share link"}
                         </button>
-                      )}
-                    </div>
-                  )}
+                        {book.hasShare && (
+                          <button
+                            className="secondary"
+                            disabled={busy}
+                            onClick={() =>
+                              void run(async () => {
+                                await request(
+                                  "revokeShareLink",
+                                  { id },
+                                  z.unknown(),
+                                );
+                                setShare("");
+                              })
+                            }
+                          >
+                            Revoke link
+                          </button>
+                        )}
+                      </div>
+                    )}
                   {share && (
                     <label>
                       Read-only family link{" "}
@@ -284,14 +335,14 @@ function Owned({ id }: { id: string }) {
                 </>
               )}
               {book.role !== "editor" && (
-                <div>
+                <div className="row">
                   <button
                     className="secondary"
                     disabled={busy}
                     onClick={async () => {
                       if (
                         !window.confirm(
-                          "Permanently delete this recipe, its recording, captions and frames?",
+                          "Withdraw the cook’s consent? This permanently deletes the recipe, the recording, its frames, captions and voice answers.",
                         )
                       )
                         return;
@@ -309,8 +360,35 @@ function Owned({ id }: { id: string }) {
                       }
                     }}
                   >
-                    Delete recipe and recording
+                    Withdraw consent and delete
                   </button>
+                  {!book.videoRemoved &&
+                    ["READY", "FAILED", "REJECTED"].includes(book.status) && (
+                      <button
+                        className="secondary"
+                        disabled={busy}
+                        onClick={() => {
+                          if (
+                            window.confirm(
+                              "Delete the original video? The recipe, frames and voice answers stay. Clips will no longer play.",
+                            )
+                          )
+                            void run(() => request("dropVideo", { id }, saved));
+                        }}
+                      >
+                        Delete original video, keep the recipe
+                      </button>
+                    )}
+                  {book.purposes && (
+                    <p className="muted">
+                      The cook agreed to: making a recipe
+                      {book.purposes.family ? ", sharing with family" : ""}
+                      {book.purposes.keepVideo
+                        ? ", keeping the original video"
+                        : ""}
+                      .
+                    </p>
+                  )}
                 </div>
               )}
             </div>

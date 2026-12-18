@@ -9,7 +9,8 @@ import { request, cardSchema, message } from "@/lib/client";
 import type { Card } from "@/lib/view";
 function Shelf() {
   const [cards, setCards] = useState<Card[]>(),
-    [error, setError] = useState("");
+    [error, setError] = useState(""),
+    [since] = useState(() => Date.now());
   const load = useCallback(() => {
     request("shelf", {}, z.array(cardSchema))
       .then((cards) => {
@@ -64,6 +65,12 @@ function Shelf() {
                 />
               )}
               <span className="chip">{c.status.toLowerCase()}</span>
+              {c.answeredAt &&
+                since - Date.parse(c.answeredAt) < 7 * 86400_000 && (
+                  <span className="chip confirmed voice-badge">
+                    New voice answer
+                  </span>
+                )}
               <h3>{c.title}</h3>
               <p>
                 {c.cookName} · {c.cookRelation}

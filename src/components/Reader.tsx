@@ -1,154 +1,64 @@
 "use client";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
+import { Play, Minus, Plus, ChefHat, Volume2 } from "lucide-react";
 import { EvidenceTimeline } from "./EvidenceTimeline";
 import { features } from "@/config/features";
-import type { Evidence } from "@/lib/recipe";
-import Image from "next/image";
-import {
-  Play,
-  Minus,
-  Plus,
-  ArrowRight,
-  ChevronLeft,
-  ChevronRight,
-  X,
-  ChefHat,
-} from "lucide-react";
+import { unit, type Evidence } from "@/lib/recipe";
 import type { Notebook } from "@/lib/view";
 import { formatTime } from "@/lib/kitchen";
-import { unit } from "@/lib/recipe";
+import { fidelity } from "@/lib/timeline";
+import { useT } from "@/lib/i18n";
+import { Frame, MeasureChip, Voice, sourceLine } from "./reader/parts";
+import { PuchoPanel } from "./reader/PuchoPanel";
+import { AskRecipe, type AskResult } from "./reader/AskRecipe";
+import { CookMode } from "./reader/CookMode";
+
 export type Correction = {
   id: string;
   value: number;
   unit: typeof unit._output;
 };
-const amount = (n: number) =>
-  new Intl.NumberFormat("en-IN", { maximumFractionDigits: 2 }).format(n);
-function Frame({ src, alt }: { src?: string; alt: string }) {
-  return src ? (
-    <Image unoptimized width={640} height={360} src={src} alt={alt} />
-  ) : null;
-}
+export type ReaderActions = {
+  save?: (c: Correction) => Promise<void>;
+  ask?: (question: string, mode: "grounded" | "general") => Promise<AskResult>;
+  addQuestion?: (question: string, questionHi?: string) => Promise<void>;
+  speak?: (stepId: string, lang: "hi" | "en") => Promise<string>;
+  createAnswerLink?: () => Promise<string>;
+  revokeAnswerLink?: () => Promise<void>;
+};
+type Tab = "recipe" | "timeline" | "pucho" | "history";
+
 export function Reader({
   book,
-  save,
+  actions = {},
+  history,
 }: {
   book: Notebook;
-  save?: (c: Correction) => Promise<void>;
+  actions?: ReaderActions;
+  history?: React.ReactNode;
 }) {
   const doc = book.doc!;
+  const t = useT();
+  const cook = book.cookRelation || book.cookName;
+  const audio = book.audio ?? {};
   const [servings, setServings] = useState(doc.servings),
-    [cook, setCook] = useState(false),
-    [step, setStep] = useState(0),
-    [timer, setTimer] = useState<number | null>(null),
-    [left, setLeft] = useState(0),
-    [notice, setNotice] = useState("");
-  const [showTimeline, setShowTimeline] = useState(
-    () =>
-      typeof window !== "undefined" && location.pathname.includes("/timeline"),
-  );
-  const [playhead, setPlayhead] = useState(0);
+    [cooking, setCooking] = useState(false),
+    [notice, setNotice] = useState(""),
+    [playhead, setPlayhead] = useState(0),
+    [tab, setTab] = useState<Tab>(() =>
+      typeof window !== "undefined" && location.pathname.includes("/timeline")
+        ? "timeline"
+        : "recipe",
+    );
   const player = useRef<HTMLVideoElement>(null),
     stop = useRef<number | undefined>(undefined),
-    panel = useRef<HTMLDivElement>(null),
-    touch = useRef(0),
     openButton = useRef<HTMLButtonElement>(null);
-  const seek = (t: number) => {
-    setPlayhead(t);
+  const seek = (time: number) => {
+    setPlayhead(time);
     stop.current = undefined;
     const v = player.current;
-    if (v) v.currentTime = t;
+    if (v) v.currentTime = time;
   };
-  const inspect = (e?: Evidence[]) => {
-    const moment = e?.find((x) => "t" in x);
-    setShowTimeline(true);
-    if (moment && "t" in moment) seek(moment.t);
-    requestAnimationFrame(() =>
-      document.getElementById("evidence-timeline")?.focus(),
-    );
-  };
-  const why = (e?: Evidence[]) =>
-    features.timeline && e?.length ? (
-      <button className="text-link" onClick={() => inspect(e)}>
-        Why?
-      </button>
-    ) : null;
-  const move = useCallback(
-    (n: number) => {
-      setStep((x) => Math.min(doc.steps.length - 1, Math.max(0, x + n)));
-      setTimer(null);
-      player.current?.pause();
-    },
-    [doc.steps.length],
-  );
-  const close = useCallback(() => {
-    setCook(false);
-    setTimer(null);
-    if (document.fullscreenElement)
-      void document.exitFullscreen().catch(() => {});
-    openButton.current?.focus();
-  }, []);
-  useEffect(() => {
-    if (!cook) return;
-    const prior = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    panel.current?.focus();
-    const key = (e: KeyboardEvent) => {
-      if (e.key === "ArrowRight") move(1);
-      if (e.key === "ArrowLeft") move(-1);
-      if (e.key === "Escape") close();
-      if (e.key === "Tab") {
-        const focusable = panel.current?.querySelectorAll<HTMLElement>(
-          "button:not(:disabled), video[controls]",
-        );
-        if (!focusable?.length) return;
-        const first = focusable[0],
-          last = focusable[focusable.length - 1];
-        if (e.shiftKey && document.activeElement === first) {
-          e.preventDefault();
-          last.focus();
-        } else if (!e.shiftKey && document.activeElement === last) {
-          e.preventDefault();
-          first.focus();
-        }
-      }
-    };
-    window.addEventListener("keydown", key);
-    let lock: WakeLockSentinel | undefined,
-      active = true;
-    const wake = async () => {
-      try {
-        if (document.visibilityState === "visible" && navigator.wakeLock) {
-          const next = await navigator.wakeLock.request("screen");
-          if (active) lock = next;
-          else await next.release();
-        }
-      } catch {}
-    };
-    void wake();
-    document.addEventListener("visibilitychange", wake);
-    return () => {
-      active = false;
-      document.body.style.overflow = prior;
-      window.removeEventListener("keydown", key);
-      document.removeEventListener("visibilitychange", wake);
-      void lock?.release();
-    };
-  }, [cook, move, close]);
-  useEffect(() => {
-    if (timer === null) return;
-    const tick = () => {
-      const n = Math.max(0, Math.ceil((timer - Date.now()) / 1000));
-      setLeft(n);
-      if (!n) {
-        setTimer(null);
-        setNotice("Timer finished.");
-      }
-    };
-    tick();
-    const handle = setInterval(tick, 250);
-    return () => clearInterval(handle);
-  }, [timer]);
   const play = (start: number, end: number) => {
     const v = player.current;
     if (!v) return;
@@ -158,6 +68,30 @@ export function Reader({
       .play()
       .catch(() => setNotice("Use the video controls to start playback."));
   };
+  const inspect = (e?: Evidence[]) => {
+    const moment = e?.find((x) => "t" in x);
+    setTab("timeline");
+    if (moment && "t" in moment) seek(moment.t);
+    requestAnimationFrame(() =>
+      document.getElementById("evidence-timeline")?.focus(),
+    );
+  };
+  const why = (e?: Evidence[]) =>
+    features.timeline && e?.length ? (
+      <button className="text-link why" onClick={() => inspect(e)}>
+        {t("reader.why")}
+      </button>
+    ) : null;
+  const factor = servings / doc.servings;
+  const f = fidelity(doc);
+  const tabs: [Tab, string][] = [
+    ["recipe", "Recipe"],
+    ...(features.timeline ? [["timeline", "Timeline"] as [Tab, string]] : []),
+    ...(doc.puchoDadi.length
+      ? [["pucho", "Pucho " + cook] as [Tab, string]]
+      : []),
+    ...(history ? [["history", "History"] as [Tab, string]] : []),
+  ];
   const video = book.video ? (
     <video
       ref={player}
@@ -185,18 +119,17 @@ export function Reader({
       )}
     </video>
   ) : null;
-  const current = doc.steps[step];
-  const clipButton = (s: typeof current) =>
+  type Step = (typeof doc.steps)[number];
+  const clip = (s: Step) =>
     book.video ? (
       <button className="secondary row" onClick={() => play(s.tStart, s.tEnd)}>
-        <Play size={14} /> Play {book.cookRelation}’s clip ·{" "}
-        {formatTime(s.tStart)}
+        <Play size={14} /> {t("reader.play")} · {formatTime(s.tStart)}
       </button>
     ) : null;
-  const cue = (s: typeof current) =>
+  const cue = (s: Step) =>
     s.cue && (
       <aside className="cue">
-        <h4>What to look for</h4>
+        <h4>{t("reader.lookFor")}</h4>
         <div className="cue-photos">
           {s.cue.notYetFrameKey && (
             <figure>
@@ -204,12 +137,12 @@ export function Reader({
                 src={book.images[s.cue.notYetFrameKey]}
                 alt="Earlier state in the pan"
               />
-              <figcaption>Not yet</figcaption>
+              <figcaption>{t("reader.notYet")}</figcaption>
             </figure>
           )}
           <figure>
             <Frame src={book.images[s.cue.readyFrameKey]} alt={s.cue.caption} />
-            <figcaption>Ready</figcaption>
+            <figcaption>{t("reader.ready")}</figcaption>
           </figure>
         </div>
         <p>{s.cue.caption}</p>
@@ -222,7 +155,7 @@ export function Reader({
       </aside>
     );
   return (
-    <>
+    <div className="reader">
       {book.credit && (
         <aside className="sample-credit">
           <strong>Public sample recording</strong>
@@ -233,12 +166,6 @@ export function Reader({
           <a href={book.credit.licenseUrl}>{book.credit.license}</a>
         </aside>
       )}
-      {doc.needsReview && (
-        <p className="panel">
-          Some parts need a family check. Verified frames and open questions are
-          included below.
-        </p>
-      )}
       <header className="reader-title">
         <p className="eyebrow">
           <i /> FROM {book.cookName.toUpperCase()}’S KITCHEN
@@ -246,18 +173,40 @@ export function Reader({
         <h1>{book.title}</h1>
         {doc.titleHi && <p lang="hi">{doc.titleHi}</p>}
         <p className="lede">{doc.summary}</p>
+        {features.timeline && f.lines > 0 && (
+          <p className="fidelity">
+            <strong>
+              {f.backed} of {f.lines}
+            </strong>{" "}
+            lines backed by {cook}’s words or video
+            {f.family > 0 && <> · {f.family} confirmed by family</>}
+            {f.cook > 0 && (
+              <>
+                {" "}
+                · {f.cook} answered by {cook}
+              </>
+            )}
+          </p>
+        )}
+        {doc.needsReview && (
+          <p className="muted">
+            Some parts need a family check. Verified frames and open questions
+            are included below.
+          </p>
+        )}
         <div className="row">
-          <button
-            ref={openButton}
-            className="btn"
-            onClick={() => {
-              setCook(true);
-              setStep(0);
-              setNotice("");
-            }}
-          >
-            <ChefHat size={17} /> Start Cook Mode
-          </button>
+          {features.cookMode && (
+            <button
+              ref={openButton}
+              className="btn"
+              onClick={() => {
+                setCooking(true);
+                setNotice("");
+              }}
+            >
+              <ChefHat size={17} /> {t("reader.cook")}
+            </button>
+          )}
           <span>
             {doc.steps.length} steps ·{" "}
             {doc.totalMinutes
@@ -266,295 +215,257 @@ export function Reader({
           </span>
         </div>
       </header>
-      {features.timeline && (
-        <>
-          <div className="row timeline-controls">
-            <button
-              className="secondary"
-              aria-expanded={showTimeline}
-              onClick={() => setShowTimeline((x) => !x)}
-            >
-              {showTimeline
-                ? "Hide evidence timeline"
-                : "Open evidence timeline"}
-            </button>
-            <span>
-              {
-                [...doc.ingredients, ...doc.steps].filter(
-                  (l) => l.evidence?.length,
-                ).length
-              }{" "}
-              of {doc.ingredients.length + doc.steps.length} lines have linked
-              evidence.
-            </span>
-          </div>
-          {showTimeline && (
-            <EvidenceTimeline book={book} playhead={playhead} seek={seek} />
-          )}
-        </>
-      )}
+      <div className="tabs" role="tablist" aria-label="Recipe sections">
+        {tabs.map(([id, label]) => (
+          <button
+            key={id}
+            role="tab"
+            id={"tab-" + id}
+            aria-selected={tab === id}
+            aria-controls="reader-panel"
+            className={tab === id ? "on" : ""}
+            onClick={() => setTab(id)}
+          >
+            {label}
+            {id === "pucho" && doc.puchoDadi.some((q) => !q.answeredAt) && (
+              <span className="count">
+                {doc.puchoDadi.filter((q) => !q.answeredAt).length}
+              </span>
+            )}
+          </button>
+        ))}
+      </div>
       <div className="notebook">
-        <aside>
-          <h2>The recording</h2>
+        <aside className="notebook-side">
+          <div className="player">
+            {!cooking && video}
+            {!book.video && (
+              <p className="muted">
+                {book.videoRemoved
+                  ? "The original video was deleted at the family’s request. The recipe and its frames remain."
+                  : "Shared recipe and selected evidence frames."}
+              </p>
+            )}
+          </div>
           {doc.speechDetected === false && (
             <p className="muted">
               No spoken instructions were detected. These steps use visual
               evidence.
             </p>
           )}
-          {!cook && video}
-          {!book.video && <p>Shared recipe and selected evidence frames.</p>}
-          <h2>Ingredients</h2>
-          {doc.batchYieldUnknown ? (
-            <p className="muted">
-              Amounts refer to the recorded batch. Serving yield needs a family
-              check.
-            </p>
-          ) : (
-            <div className="row">
-              <button
-                aria-label="Fewer servings"
-                className="secondary"
-                disabled={servings <= 1}
-                onClick={() => setServings((s) => s - 1)}
-              >
-                <Minus size={14} />
-              </button>
-              <span>{servings} servings</span>
-              <button
-                aria-label="More servings"
-                className="secondary"
-                disabled={servings >= 100}
-                onClick={() => setServings((s) => s + 1)}
-              >
-                <Plus size={14} />
-              </button>
-            </div>
-          )}
-          {servings !== doc.servings && (
-            <p>
-              Bigger batches take longer. Watch for the cook’s cue when deciding
-              when it’s ready.
-            </p>
-          )}
-          {!doc.ingredients.length && (
-            <p>Open the family questions below to check quantities.</p>
-          )}
-          {doc.ingredients.map((i) => {
-            const e = i.estimate,
-              c = i.confirmed,
-              factor = servings / doc.servings;
-            return (
-              <details key={i.id} className="ingredient">
-                <summary>
-                  <strong>{i.name}</strong>
-                  <span className={"chip " + (c ? "confirmed" : "")}>
-                    {c
-                      ? amount(c.value * factor) + " " + c.unit
-                      : amount(e.low * factor) +
-                        "–" +
-                        amount(e.high * factor) +
-                        " " +
-                        e.unit +
-                        " (est.)"}
-                  </span>
-                </summary>
-                <p>
-                  {c
-                    ? "Confirmed by family"
-                    : e.confidence + " confidence · " + e.method}
-                </p>
-                {i.said && (
-                  <blockquote>
-                    {i.said.text}
-                    <br />
-                    <i>{i.said.textRoman}</i>
-                  </blockquote>
-                )}
-                <Frame
-                  src={book.images[e.evidenceFrameKey ?? ""]}
-                  alt={"Evidence for " + i.name}
-                />
-                <p>{e.reasoning}</p>
-                {why(i.evidence)}
-                {save && (
-                  <form
-                    className="stack"
-                    onSubmit={async (ev) => {
-                      ev.preventDefault();
-                      const values = new FormData(ev.currentTarget);
-                      try {
-                        await save({
-                          id: i.id,
-                          value: Number(values.get("amount")),
-                          unit: unit.parse(values.get("unit")),
-                        });
-                        setNotice("Confirmed by family.");
-                      } catch {
-                        setNotice(
-                          "Could not save this correction. Reload and try again.",
-                        );
-                      }
-                    }}
-                  >
-                    <label>
-                      Family measure for {doc.servings} servings{" "}
-                      <input
-                        type="number"
-                        name="amount"
-                        min=".001"
-                        step="any"
-                        max="1000000"
-                        required
-                        defaultValue={c?.value ?? ""}
-                      />
-                    </label>
-                    <select
-                      name="unit"
-                      aria-label="Unit"
-                      defaultValue={c?.unit ?? e.unit}
-                    >
-                      {unit.options.map((u) => (
-                        <option key={u}>{u}</option>
-                      ))}
-                    </select>
-                    <button className="secondary">
-                      Confirm family measure
-                    </button>
-                  </form>
-                )}
-              </details>
-            );
-          })}
-        </aside>
-        <div>
-          <h2>At the stove</h2>
-          {doc.steps.map((s) => (
-            <article className="recipe-step" key={s.id}>
-              <p className="eyebrow">
-                STEP {s.order} · {formatTime(s.tStart)}
+          <div className={tab === "recipe" ? "" : "desktop-only"}>
+            <h2>{t("reader.ingredients")}</h2>
+            {doc.batchYieldUnknown ? (
+              <p className="muted">
+                Amounts refer to the recorded batch. Serving yield needs a
+                family check.
               </p>
-              <h3>{s.title}</h3>
-              <p>{s.instruction}</p>
+            ) : (
               <div className="row">
-                {s.heat && <span className="chip">{s.heat} heat</span>}
-                {s.minutes && <span>{s.minutes} min</span>}
+                <button
+                  aria-label="Fewer servings"
+                  className="secondary"
+                  disabled={servings <= 1}
+                  onClick={() => setServings((s) => s - 1)}
+                >
+                  <Minus size={14} />
+                </button>
+                <span>
+                  {servings} {t("reader.servings")}
+                </span>
+                <button
+                  aria-label="More servings"
+                  className="secondary"
+                  disabled={servings >= 100}
+                  onClick={() => setServings((s) => s + 1)}
+                >
+                  <Plus size={14} />
+                </button>
               </div>
-              {s.quote && (
-                <blockquote>
-                  <q lang="hi">{s.quote.hi}</q>
-                  <br />
-                  <i>{s.quote.roman}</i>
-                  <br />
-                  {s.quote.en}
-                </blockquote>
+            )}
+            {servings !== doc.servings && (
+              <p className="scale-note">{t("reader.scaleNote")}</p>
+            )}
+            {!doc.ingredients.length && (
+              <p>Open Pucho {cook} to check quantities.</p>
+            )}
+            {doc.ingredients.map((i) => {
+              const e = i.estimate,
+                c = i.confirmed;
+              return (
+                <details key={i.id} className="ingredient">
+                  <summary>
+                    <strong>{i.name}</strong>
+                    <MeasureChip i={i} factor={factor} />
+                  </summary>
+                  <p className="muted">{sourceLine(i, cook)}</p>
+                  {i.said && (
+                    <blockquote>
+                      <span lang="hi">{i.said.text}</span>
+                      {i.said.textRoman !== i.said.text && (
+                        <>
+                          <br />
+                          <i>{i.said.textRoman}</i>
+                        </>
+                      )}
+                    </blockquote>
+                  )}
+                  <Frame
+                    src={book.images[e.evidenceFrameKey ?? ""]}
+                    alt={"Evidence for " + i.name}
+                  />
+                  <p>{e.reasoning}</p>
+                  {c?.by === "cook" && (
+                    <Voice
+                      src={c.audioKey ? audio[c.audioKey] : undefined}
+                      label={"Hear " + cook}
+                    />
+                  )}
+                  {why(i.evidence)}
+                  {actions.save && (
+                    <form
+                      className="stack"
+                      onSubmit={async (ev) => {
+                        ev.preventDefault();
+                        const values = new FormData(ev.currentTarget);
+                        try {
+                          await actions.save!({
+                            id: i.id,
+                            value: Number(values.get("amount")),
+                            unit: unit.parse(values.get("unit")),
+                          });
+                          setNotice(i.name + " confirmed by family.");
+                        } catch {
+                          setNotice(
+                            "Could not save this correction. Reload and try again.",
+                          );
+                        }
+                      }}
+                    >
+                      <label>
+                        Family measure for {doc.servings} servings{" "}
+                        <input
+                          type="number"
+                          name="amount"
+                          min=".001"
+                          step="any"
+                          max="1000000"
+                          required
+                          defaultValue={c?.value ?? ""}
+                        />
+                      </label>
+                      <select
+                        name="unit"
+                        aria-label="Unit"
+                        defaultValue={c?.unit ?? e.unit}
+                      >
+                        {unit.options.map((u) => (
+                          <option key={u}>{u}</option>
+                        ))}
+                      </select>
+                      <button className="secondary">
+                        Confirm family measure
+                      </button>
+                    </form>
+                  )}
+                </details>
+              );
+            })}
+          </div>
+        </aside>
+        <div id="reader-panel" role="tabpanel" aria-labelledby={"tab-" + tab}>
+          {tab === "recipe" && (
+            <>
+              <h2>{t("reader.stove")}</h2>
+              {doc.steps.map((s) => (
+                <article className="recipe-step" key={s.id}>
+                  <p className="eyebrow">
+                    STEP {s.order} · {formatTime(s.tStart)}
+                  </p>
+                  <h3>{s.title}</h3>
+                  <p>{s.instruction}</p>
+                  <div className="row">
+                    {s.heat && <span className="chip">{s.heat} heat</span>}
+                    {s.minutes && <span>{s.minutes} min</span>}
+                  </div>
+                  {s.quote && (
+                    <blockquote>
+                      <q lang="hi">{s.quote.hi}</q>
+                      <br />
+                      <i>{s.quote.roman}</i>
+                      <br />
+                      {s.quote.en}
+                    </blockquote>
+                  )}
+                  {s.notes?.map((n, k) => (
+                    <blockquote key={k} className="her-words">
+                      {n.textHi && <q lang="hi">{n.textHi}</q>}
+                      <p>{n.text}</p>
+                      <footer>
+                        <Volume2 size={13} aria-hidden="true" /> {n.by}
+                      </footer>
+                      <Voice
+                        src={n.audioKey ? audio[n.audioKey] : undefined}
+                        label={"Hear " + n.by}
+                      />
+                    </blockquote>
+                  ))}
+                  <div className="row">
+                    {why(s.evidence)}
+                    {clip(s)}
+                  </div>
+                  {cue(s)}
+                </article>
+              ))}
+              {features.ask && actions.ask && (
+                <AskRecipe
+                  cook={cook}
+                  ask={actions.ask}
+                  addQuestion={actions.addQuestion}
+                  seek={(time) => seek(time)}
+                />
               )}
-              {why(s.evidence)}
-              {clipButton(s)}
-              {cue(s)}
-            </article>
-          ))}
+            </>
+          )}
+          {tab === "timeline" && features.timeline && (
+            <EvidenceTimeline book={book} playhead={playhead} seek={seek} />
+          )}
+          {tab === "pucho" && (
+            <PuchoPanel
+              doc={doc}
+              cook={cook}
+              audio={audio}
+              seek={(time) => {
+                seek(time);
+              }}
+              hasLink={book.hasAnswerLink}
+              createLink={
+                features.puchoVoice ? actions.createAnswerLink : undefined
+              }
+              revokeLink={actions.revokeAnswerLink}
+            />
+          )}
+          {tab === "history" && history}
         </div>
       </div>
-      {doc.puchoDadi.length > 0 && (
-        <section className="panel">
-          <p className="eyebrow">FAMILY QUESTIONS</p>
-          <h2>Pucho {book.cookRelation}</h2>
-          {doc.puchoDadi.map((q) => (
-            <article key={q.id}>
-              <strong>{q.question}</strong>
-              <p lang="hi">{q.questionHi}</p>
-              <small>{q.why}</small>
-            </article>
-          ))}
-          <a
-            className="text-link"
-            href={
-              "https://wa.me/?text=" +
-              encodeURIComponent(
-                doc.puchoDadi
-                  .map((q) => q.question + "\n" + q.questionHi)
-                  .join("\n\n"),
-              )
-            }
-            target="_blank"
-            rel="noreferrer"
-          >
-            Open questions in WhatsApp <ArrowRight size={14} />
-          </a>
-        </section>
-      )}
-      {cook && (
-        <div
-          className="cook-overlay"
-          role="dialog"
-          aria-modal="true"
-          aria-label="Cook Mode"
-          ref={panel}
-          tabIndex={-1}
-          onTouchStart={(e) => {
-            touch.current = e.touches[0].clientX;
+      {cooking && (
+        <CookMode
+          steps={doc.steps}
+          cook={cook}
+          video={video}
+          clip={clip}
+          cue={cue}
+          speak={actions.speak}
+          onClose={() => {
+            setCooking(false);
+            player.current?.pause();
+            openButton.current?.focus();
           }}
-          onTouchEnd={(e) => {
-            const d = e.changedTouches[0].clientX - touch.current;
-            if (Math.abs(d) > 65) move(d < 0 ? 1 : -1);
-          }}
-        >
-          <div className="cook-inner">
-            <div className="section-heading">
-              <p className="eyebrow">
-                COOK MODE · STEP {step + 1} OF {doc.steps.length}
-              </p>
-              <button className="secondary" onClick={close}>
-                <X size={16} /> Close
-              </button>
-            </div>
-            <h2>{current.title}</h2>
-            <p className="lede">{current.instruction}</p>
-            {current.heat && <span className="chip">{current.heat} heat</span>}
-            {video}
-            {clipButton(current)}
-            {cue(current)}
-            <div className="row">
-              {current.minutes && (
-                <button
-                  className="secondary"
-                  onClick={() => {
-                    if (timer) setTimer(null);
-                    else {
-                      setLeft(Math.ceil(current.minutes! * 60));
-                      setTimer(Date.now() + current.minutes! * 60000);
-                    }
-                  }}
-                >
-                  {timer
-                    ? "Stop timer · " + formatTime(left)
-                    : "Start " + current.minutes + " min timer"}
-                </button>
-              )}
-              <button
-                className="secondary"
-                disabled={!step}
-                onClick={() => move(-1)}
-              >
-                <ChevronLeft /> Previous
-              </button>
-              <button
-                className="btn"
-                onClick={() =>
-                  step + 1 === doc.steps.length ? close() : move(1)
-                }
-              >
-                {step + 1 === doc.steps.length ? "Finish" : "Next step"}
-                <ChevronRight size={16} />
-              </button>
-            </div>
-          </div>
-        </div>
+        />
       )}
       <p role="status" aria-live="polite">
         {notice}
       </p>
-    </>
+    </div>
   );
 }
