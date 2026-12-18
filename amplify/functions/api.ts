@@ -11,6 +11,7 @@ import {
   ListPartsCommand,
   CompleteMultipartUploadCommand,
   HeadObjectCommand,
+  GetObjectCommand,
   ListObjectsV2Command,
   AbortMultipartUploadCommand,
 } from "@aws-sdk/client-s3";
@@ -42,7 +43,21 @@ import {
   eraseBatch,
   purgeRecipe,
 } from "./erasure";
-import { present } from "./presentation";
+import {
+  familyOperations,
+  familyRequest,
+  myFamilies,
+  readFamily,
+  getRole,
+  recipeAccess,
+  familyGuard,
+  audit,
+  history,
+} from "./family";
+import { isPaused } from "./admission";
+import { matchesContainer } from "../../src/lib/media";
+import { roleAllows } from "../../src/lib/family";
+import { present, prepareShare } from "./presentation";
 import type { Stage } from "../../src/lib/view";
 const states = new SFNClient({}),
   machine = process.env.MACHINE_ARN!,
@@ -136,7 +151,10 @@ async function handleRequest(event: unknown) {
         }),
       )
     ).Item;
-    const r = mapping ? await readRow(mapping.recipeId) : null;
+    const r =
+      mapping && mapping.expiresAt > Date.now() / 1000
+        ? await readRow(mapping.recipeId)
+        : null;
     if (
       !r ||
       r.status !== "READY" ||
@@ -156,6 +174,7 @@ async function handleRequest(event: unknown) {
     return requestErasure(owner, username);
   }
   if (await erasure(owner)) throw Error("Account deletion is in progress.");
+  if (familyOperations.includes(op)) return familyRequest(op, input, owner);
   if (op === "getProfile" || op === "saveProfile") {
     const key = { id: "profile:" + owner };
     if (op === "saveProfile") {
@@ -183,36 +202,58 @@ async function handleRequest(event: unknown) {
     return { name: saved?.name ?? "", language: saved?.language ?? "en" };
   }
   if (op === "shelf") {
-    let start: Record<string, unknown> | undefined;
-    const list = [];
-    do {
-      const res = await db.send(
-        new QueryCommand({
-          TableName: table,
-          IndexName: "byOwner",
-          KeyConditionExpression: "#o=:o",
-          ExpressionAttributeNames: { "#o": "owner" },
-          ExpressionAttributeValues: { ":o": owner },
-          ScanIndexForward: false,
-          ExclusiveStartKey: start,
-        }),
-      );
-      for (const item of res.Items ?? []) {
-        const r = item as Row;
-        if (r.status !== "DELETING")
-          list.push({
-            id: r.id,
-            title: r.title,
-            cookName: r.cookName,
-            cookRelation: r.cookRelation,
-            status: r.status,
-            createdAt: r.createdAt,
-            hero: r.heroFrameKey ? await signed(r.heroFrameKey) : undefined,
-          });
-      }
-      start = res.LastEvaluatedKey;
-    } while (start);
-    return list;
+    const families = await myFamilies(owner);
+    const sources = [
+      { index: "byOwner", field: "owner", value: owner },
+      ...families.map((f) => ({
+        index: "byFamily",
+        field: "familyId",
+        value: f.id,
+      })),
+    ];
+    const rows = new Map<string, Row>();
+    for (const source of sources) {
+      let cursor: Record<string, unknown> | undefined;
+      do {
+        const page = await db.send(
+          new QueryCommand({
+            TableName: table,
+            IndexName: source.index,
+            KeyConditionExpression: "#f=:v",
+            ExpressionAttributeNames: { "#f": source.field },
+            ExpressionAttributeValues: { ":v": source.value },
+            ScanIndexForward: false,
+            ExclusiveStartKey: cursor,
+            ProjectionExpression: "id",
+          }),
+        );
+        for (const item of page.Items ?? []) {
+          if (rows.has(item.id)) continue;
+          const current = await readRow(item.id);
+          if (
+            current &&
+            current.status !== "DELETING" &&
+            (await recipeAccess(current, owner)).role
+          )
+            rows.set(current.id, current);
+        }
+        cursor = page.LastEvaluatedKey;
+      } while (cursor);
+    }
+    return Promise.all(
+      [...rows.values()]
+        .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+        .map(async (r) => ({
+          id: r.id,
+          owned: r.owner === owner,
+          title: r.title,
+          cookName: r.cookName,
+          cookRelation: r.cookRelation,
+          status: r.status,
+          createdAt: r.createdAt,
+          hero: r.heroFrameKey ? await signed(r.heroFrameKey) : undefined,
+        })),
+    );
   }
   if (
     ["beginUpload", "resumeUpload", "finishUpload", "startProcessing"].includes(
@@ -291,7 +332,79 @@ async function handleRequest(event: unknown) {
   }
   const { id } = idInput.parse(input);
   const r = await readRow(id);
-  if (!r || r.owner !== owner) throw Error("Recipe unavailable.");
+  if (!r) throw Error("Recipe unavailable.");
+  const { role, family } = await recipeAccess(r, owner);
+  const canRead = [
+    "openRecipe",
+    "pipelineStatus",
+    "recipeHistory",
+    "getMediaUrls",
+  ].includes(op);
+  if (
+    !roleAllows(
+      role,
+      canRead ? "read" : op === "editRecipe" ? "edit" : "manage",
+    )
+  )
+    throw Error("Recipe unavailable.");
+  const actor =
+    family?.members.find((m) => m.id === owner)?.label ?? "Recipe owner";
+  if (op === "recipeHistory") return history(id);
+  if (op === "getMediaUrls") {
+    const { keys } = z
+      .object({ keys: z.array(z.string().min(1).max(100)).max(40) })
+      .parse(input);
+    const p = await present(r, false);
+    const allowed: Record<string, string | undefined> = {
+      ...p.images,
+      video: p.video,
+      captions: p.captions,
+      alignment: p.alignmentUrl,
+    };
+    if (keys.some((k) => !Object.hasOwn(allowed, k) || !allowed[k]))
+      throw Error("Media unavailable.");
+    return Object.fromEntries(keys.map((k) => [k, allowed[k]]));
+  }
+  if (op === "assignFamily") {
+    if (r.familyId || r.owner !== owner)
+      throw Error("Recipe already belongs to a family.");
+    const { familyId, cookId } = z
+      .object({ familyId: z.uuid(), cookId: z.uuid().optional() })
+      .parse(input);
+    const target = await readFamily(familyId);
+    if (!target || getRole(target, owner) !== "owner")
+      throw Error("Family space unavailable.");
+    const cook = target.cooks.find((c) => c.id === cookId);
+    if (cookId && !cook) throw Error("Cook unavailable.");
+    await db.send(
+      new TransactWriteCommand({
+        TransactItems: [
+          familyGuard(target),
+          {
+            Update: {
+              TableName: table,
+              Key: { id },
+              UpdateExpression:
+                "SET familyId=:f" +
+                (cook ? ", cookId=:c, cookName=:n, cookRelation=:r" : ""),
+              ConditionExpression:
+                "attribute_exists(id) AND attribute_not_exists(familyId)",
+              ExpressionAttributeValues: {
+                ":f": familyId,
+                ...(cook && {
+                  ":c": cook.id,
+                  ":n": cook.name,
+                  ":r": cook.relation,
+                }),
+              },
+            },
+          },
+          audit(id, actor, "Added recipe to " + target.name),
+        ],
+      }),
+    );
+    return { saved: true };
+  }
   if (op === "exportRecipe") {
     const { cursor } = z
       .object({ cursor: z.string().max(4000).nullish() })
@@ -391,7 +504,18 @@ async function handleRequest(event: unknown) {
     const head = await s3.send(
       new HeadObjectCommand({ Bucket: bucket, Key: r.videoKey }),
     );
-    if (head.ContentLength !== r.bytes || head.ContentType !== r.mime) {
+    const header = await s3.send(
+      new GetObjectCommand({
+        Bucket: bucket,
+        Key: r.videoKey,
+        Range: "bytes=0-63",
+      }),
+    );
+    if (
+      head.ContentLength !== r.bytes ||
+      head.ContentType !== r.mime ||
+      !matchesContainer(await header.Body!.transformToByteArray(), r.mime)
+    ) {
       await clear(r.root);
       await updateRow(
         id,
@@ -410,6 +534,10 @@ async function handleRequest(event: unknown) {
     return { id };
   }
   if (op === "startProcessing") {
+    if (await isPaused())
+      throw Error(
+        "Nuskha’s kitchen is resting tonight. You can still open your saved recipes.",
+      );
     if (r.status === "CHECKING") return launch(r);
     if (r.status === "READY" || r.status === "PROCESSING")
       return { id, status: r.status };
@@ -464,7 +592,8 @@ async function handleRequest(event: unknown) {
     }
     return launch({ ...r, attempt, executionArn: arn });
   }
-  if (op === "openRecipe") return present(r, false);
+  if (op === "openRecipe")
+    return { ...(await present(r, false)), role, familyId: r.familyId };
   if (op === "pipelineStatus") {
     const stages: Stage[] = [];
     if (r.executionArn) {
@@ -522,9 +651,18 @@ async function handleRequest(event: unknown) {
   if (op === "createShareLink" || op === "revokeShareLink") {
     const token = randomBytes(24).toString("base64url"),
       hash = op === "createShareLink" ? digest(token) : "";
+    if (hash) await prepareShare(r, hash);
     await db.send(
       new TransactWriteCommand({
         TransactItems: [
+          ...(family ? [familyGuard(family)] : []),
+          audit(
+            id,
+            actor,
+            hash
+              ? "Created a family share link"
+              : "Revoked a family share link",
+          ),
           {
             Update: {
               TableName: table,
@@ -545,7 +683,11 @@ async function handleRequest(event: unknown) {
                 {
                   Put: {
                     TableName: ledger,
-                    Item: { id: "share:" + hash, recipeId: id },
+                    Item: {
+                      id: "share:" + hash,
+                      recipeId: id,
+                      expiresAt: Math.floor(Date.now() / 1000) + 7 * 86400,
+                    },
                   },
                 },
               ]
@@ -563,6 +705,7 @@ async function handleRequest(event: unknown) {
         ],
       }),
     );
+    if (r.shareDigest) await clear("shared/" + r.shareDigest + "/");
     return { token: hash ? token : null };
   }
   if (op === "editRecipe") {
@@ -592,16 +735,37 @@ async function handleRequest(event: unknown) {
         at: new Date().toISOString(),
       };
     }
-    await updateRow(
-      id,
-      {
-        doc: RecipeDocSchema.parse(r.doc),
-        title: r.doc.title,
-        revision: r.revision + 1,
-        status: "READY",
-      },
-      "revision=:prev AND #k3 = :ready AND attribute_exists(id)",
-      { ":prev": r.revision, ":ready": "READY" },
+    await db.send(
+      new TransactWriteCommand({
+        TransactItems: [
+          ...(family ? [familyGuard(family)] : []),
+          {
+            Update: {
+              TableName: table,
+              Key: { id },
+              UpdateExpression:
+                "SET doc=:doc,title=:t,revision=:next,updatedAt=:at",
+              ConditionExpression: "revision=:prev AND #s=:ready",
+              ExpressionAttributeNames: { "#s": "status" },
+              ExpressionAttributeValues: {
+                ":doc": RecipeDocSchema.parse(r.doc),
+                ":t": r.doc.title,
+                ":next": r.revision + 1,
+                ":prev": r.revision,
+                ":ready": "READY",
+                ":at": new Date().toISOString(),
+              },
+            },
+          },
+          audit(
+            id,
+            actor,
+            v.correction
+              ? "Confirmed a family measure"
+              : "Updated the recipe title",
+          ),
+        ],
+      }),
     );
     return { saved: true };
   }

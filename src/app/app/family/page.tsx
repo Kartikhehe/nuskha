@@ -10,7 +10,12 @@ function FamilySpace() {
   const [list, setList] = useState<z.infer<typeof familyInfo>[]>([]),
     [selected, setSelected] = useState(""),
     [family, setFamily] = useState<Family>(),
-    [token, setToken] = useState(() => typeof window === "undefined" ? "" : new URLSearchParams(window.location.hash.slice(1)).get("invite") ?? ""),
+    [token, setToken] = useState(() =>
+      typeof window === "undefined"
+        ? ""
+        : (new URLSearchParams(window.location.hash.slice(1)).get("invite") ??
+          ""),
+    ),
     [invite, setInvite] = useState(""),
     [busy, setBusy] = useState(false),
     [notice, setNotice] = useState("");
@@ -26,7 +31,9 @@ function FamilySpace() {
     );
   }, []);
   useEffect(() => {
-    void Promise.resolve().then(()=>reload()).catch((e) => setNotice(message(e)));
+    void Promise.resolve()
+      .then(() => reload())
+      .catch((e) => setNotice(message(e)));
   }, [reload]);
   async function run(fn: () => Promise<void>) {
     if (busy) return;

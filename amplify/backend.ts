@@ -7,6 +7,12 @@ import {
   aws_lambda as lambda,
   aws_dynamodb as ddb,
   aws_s3 as s3,
+  aws_bedrock as bedrock,
+  aws_budgets as budgets,
+  aws_ssm as ssm,
+  aws_sns as sns,
+  aws_sns_subscriptions as subscriptions,
+  aws_lambda_event_sources as sources,
   aws_stepfunctions as sf,
   aws_stepfunctions_tasks as tasks,
 } from "aws-cdk-lib";
@@ -45,6 +51,12 @@ bucket.grantReadWrite(serviceRole, "frames/*");
 const ledger = new ddb.Table(scope, "NotebookLedger", {
   partitionKey: { name: "id", type: ddb.AttributeType.STRING },
   billingMode: ddb.BillingMode.PAY_PER_REQUEST,
+  timeToLiveAttribute: "expiresAt",
+});
+ledger.addGlobalSecondaryIndex({
+  indexName: "byScope",
+  partitionKey: { name: "scopeKey", type: ddb.AttributeType.STRING },
+  sortKey: { name: "rank", type: ddb.AttributeType.STRING },
 });
 for (const fn of [b.api, b.worker]) {
   fn.addEnvironment("MEDIA_BUCKET", bucket.bucketName);
@@ -69,6 +81,12 @@ add(
   ["states:GetExecutionHistory", "states:StopExecution"],
   [arn("states", "execution", name + ":*")],
 );
+bucket.grantReadWrite(b.api.resources.lambda, "shared/*");
+bucket.addLifecycleRule({
+  id: "SharedPreviewExpiry",
+  prefix: "shared/",
+  expiration: Duration.days(31),
+});
 for (const prefix of ["videos/*", "frames/*", "transcripts/*"]) {
   bucket.grantReadWrite(b.api.resources.lambda, prefix);
   bucket.grantReadWrite(b.worker.resources.lambda, prefix);
@@ -76,7 +94,11 @@ for (const prefix of ["videos/*", "frames/*", "transcripts/*"]) {
 add(
   b.api.resources.lambda,
   ["dynamodb:Query"],
-  [recipe.tableArn + "/index/byOwner"],
+  [
+    recipe.tableArn + "/index/byOwner",
+    recipe.tableArn + "/index/byFamily",
+    ledger.tableArn + "/index/byScope",
+  ],
 );
 const workerResource = b.worker.resources.lambda.node
   .defaultChild as lambda.CfnFunction;
@@ -128,7 +150,11 @@ bucket.addLifecycleRule({
   abortIncompleteMultipartUploadAfter: Duration.days(1),
 });
 bucket.addCorsRule({
-  allowedOrigins: ["*"],
+  allowedOrigins: [
+    "http://localhost:3000",
+    "http://127.0.0.1:3100",
+    process.env.APP_ORIGIN ?? "https://main.d1q286iu511dmk.amplifyapp.com",
+  ],
   allowedMethods: [s3.HttpMethods.GET, s3.HttpMethods.HEAD, s3.HttpMethods.PUT],
   allowedHeaders: ["*"],
   exposedHeaders: ["ETag"],
@@ -299,3 +325,147 @@ new sf.StateMachine(pipeline, "AccountErasure", {
   definitionBody: sf.DefinitionBody.fromChainable(eraseFlow),
   timeout: Duration.hours(6),
 });
+
+const guardProfile = scope.formatArn({
+  service: "bedrock",
+  resource: "guardrail-profile",
+  resourceName: "us.guardrail.v1:0",
+  arnFormat: ArnFormat.SLASH_RESOURCE_NAME,
+});
+const guard = new bedrock.CfnGuardrail(scope, "NotebookGuardrail", {
+  name: name.replace("pipeline", "speech"),
+  blockedInputMessaging: "This content could not be used.",
+  blockedOutputsMessaging: "This content could not be used.",
+  crossRegionConfig: { guardrailProfileArn: guardProfile },
+  contentPolicyConfig: {
+    contentFiltersTierConfig: { tierName: "STANDARD" },
+    filtersConfig: [
+      "PROMPT_ATTACK",
+      "HATE",
+      "INSULTS",
+      "SEXUAL",
+      "VIOLENCE",
+    ].map((type) => ({
+      type,
+      inputStrength: type === "PROMPT_ATTACK" ? "HIGH" : "MEDIUM",
+      outputStrength: type === "PROMPT_ATTACK" ? "NONE" : "MEDIUM",
+    })),
+  },
+});
+const version = new bedrock.CfnGuardrailVersion(scope, "SpeechPolicyV1", {
+  guardrailIdentifier: guard.attrGuardrailId,
+});
+for (const fn of [b.api, b.worker]) {
+  fn.addEnvironment("GUARDRAIL_ID", guard.attrGuardrailId);
+  fn.addEnvironment("GUARDRAIL_VERSION", version.attrVersion);
+  add(
+    fn.resources.lambda,
+    ["bedrock:ApplyGuardrail"],
+    [
+      guard.attrGuardrailArn,
+      guardProfile,
+      scope.formatArn({
+        service: "bedrock",
+        region: "*",
+        account: "",
+        resource: "guardrail-profile",
+        resourceName: "us.guardrail.v1:0",
+        arnFormat: ArnFormat.SLASH_RESOURCE_NAME,
+      }),
+    ],
+  );
+}
+const pause = new ssm.StringParameter(scope, "ProcessingPause", {
+  parameterName: "/nuskha/processing-paused",
+  stringValue: "false",
+});
+pause.grantRead(b.api.resources.lambda);
+b.api.addEnvironment("PAUSE_PARAMETER", pause.parameterName);
+const topic = new sns.Topic(scope, "BudgetAlerts");
+const listener = new lambda.Function(scope, "PauseOnBudget", {
+  runtime: lambda.Runtime.NODEJS_22_X,
+  handler: "index.handler",
+  code: lambda.Code.fromInline(
+    "const {SSMClient,PutParameterCommand}=require('@aws-sdk/client-ssm');const s=new SSMClient({});exports.handler=async()=>s.send(new PutParameterCommand({Name:process.env.PARAMETER,Type:'String',Value:'true',Overwrite:true}));",
+  ),
+  environment: { PARAMETER: pause.parameterName },
+});
+pause.grantWrite(listener);
+listener.addEventSource(new sources.SnsEventSource(topic));
+topic.addToResourcePolicy(
+  new iam.PolicyStatement({
+    principals: [new iam.ServicePrincipal("budgets.amazonaws.com")],
+    actions: ["SNS:Publish"],
+    resources: [topic.topicArn],
+    conditions: {
+      StringEquals: { "aws:SourceAccount": scope.account },
+      ArnLike: {
+        "aws:SourceArn": "arn:aws:budgets::" + scope.account + ":budget/*",
+      },
+    },
+  }),
+);
+if (process.env.ALERT_EMAIL)
+  topic.addSubscription(
+    new subscriptions.EmailSubscription(process.env.ALERT_EMAIL),
+  );
+const budget = new budgets.CfnBudget(scope, "MonthlySpend", {
+  budget: {
+    budgetName: name.replace("pipeline", "monthly"),
+    budgetType: "COST",
+    timeUnit: "MONTHLY",
+    budgetLimit: { amount: 25, unit: "USD" },
+    // The account is shared with unrelated workloads. Count only the
+    // metered services that Nuskha's pipeline drives, so another team's
+    // spend cannot pause recipe processing.
+    costFilters: {
+      Service: [
+        "Amazon Bedrock",
+        "Amazon Transcribe",
+        "AWS Elemental MediaConvert",
+        "Amazon Polly",
+      ],
+    },
+  },
+  notificationsWithSubscribers: [
+    {
+      notification: {
+        notificationType: "ACTUAL",
+        comparisonOperator: "GREATER_THAN",
+        threshold: 100,
+        thresholdType: "PERCENTAGE",
+      },
+      subscribers: [{ subscriptionType: "SNS", address: topic.topicArn }],
+    },
+  ],
+});
+const topicPolicy = topic.node.tryFindChild("Policy");
+if (topicPolicy) budget.node.addDependency(topicPolicy);
+const rawBucket = bucket.node.defaultChild as s3.CfnBucket;
+rawBucket.addPropertyOverride("PublicAccessBlockConfiguration", {
+  BlockPublicAcls: true,
+  BlockPublicPolicy: true,
+  IgnorePublicAcls: true,
+  RestrictPublicBuckets: true,
+});
+rawBucket.addPropertyOverride("BucketEncryption", {
+  ServerSideEncryptionConfiguration: [
+    {
+      ServerSideEncryptionByDefault: { SSEAlgorithm: "aws:kms" },
+      BucketKeyEnabled: true,
+    },
+  ],
+});
+bucket.addToResourcePolicy(
+  new iam.PolicyStatement({
+    effect: iam.Effect.DENY,
+    principals: [new iam.AnyPrincipal()],
+    actions: ["s3:*"],
+    resources: [bucket.bucketArn, bucket.arnForObjects("*")],
+    conditions: { Bool: { "aws:SecureTransport": "false" } },
+  }),
+);
+(ledger.node.defaultChild as ddb.CfnTable).addPropertyOverride(
+  "PointInTimeRecoverySpecification.PointInTimeRecoveryEnabled",
+  true,
+);

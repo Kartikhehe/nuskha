@@ -3,7 +3,8 @@ export const securityHeaders = [
   { key: "Referrer-Policy", value: "no-referrer" },
   {
     key: "Permissions-Policy",
-    value: "camera=(), microphone=(), geolocation=(), screen-wake-lock=(self)",
+    value:
+      "camera=(), microphone=(self), geolocation=(), screen-wake-lock=(self)",
   },
   {
     key: "Strict-Transport-Security",
@@ -12,8 +13,10 @@ export const securityHeaders = [
   {
     key: "Content-Security-Policy",
     value:
-      "default-src 'self'; script-src 'self' 'unsafe-inline'" +
-      (process.env.NODE_ENV === "development" ? " 'unsafe-eval'" : "") +
+      "default-src 'self'; script-src 'self'" +
+      (process.env.NODE_ENV === "development"
+        ? " 'unsafe-inline' 'unsafe-eval'"
+        : "") +
       "; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: blob: https://*.amazonaws.com; media-src 'self' blob: https://*.amazonaws.com; connect-src 'self' blob: https://*.amazonaws.com wss://*.amazonaws.com; object-src 'none'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'",
   },
 ];

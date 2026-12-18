@@ -17,6 +17,8 @@ const query = () =>
 const schema = a.schema({
   Recipe: a
     .model({
+      familyId: a.string(),
+      cookId: a.string(),
       owner: a.string().required(),
       title: a.string().required(),
       cookName: a.string(),
@@ -33,11 +35,22 @@ const schema = a.schema({
       createdAt: a.datetime().required(),
     })
     .secondaryIndexes((i) => [
+      i("familyId").sortKeys(["createdAt"]).name("byFamily"),
       i("owner").sortKeys(["createdAt"]).name("byOwner"),
     ])
-    .authorization((allow) => [
-      allow.ownerDefinedIn("owner").identityClaim("sub").to(["read"]),
-    ]),
+    .disableOperations(["queries", "mutations", "subscriptions"])
+    .authorization((allow) => [allow.group("notebook-service").to(["read"])]),
+  listFamilies: query(),
+  getFamily: query(),
+  recipeHistory: query(),
+  getMediaUrls: query(),
+  createFamily: mutation(),
+  createInvite: mutation(),
+  acceptInvite: mutation(),
+  revokeInvite: mutation(),
+  changeMember: mutation(),
+  addCook: mutation(),
+  assignFamily: mutation(),
   beginUpload: mutation(),
   resumeUpload: mutation(),
   finishUpload: mutation(),

@@ -10,7 +10,10 @@ it.skipIf(!live)(
     const cfg = JSON.parse(readFileSync("amplify_outputs.json", "utf8"));
     Amplify.configure(cfg);
     async function login(file: string) {
-      console.info("Signing in disposable test user", file.split("/").at(-1)?.split(".")[0]);
+      console.info(
+        "Signing in disposable test user",
+        file.split("/").at(-1)?.split(".")[0],
+      );
       const credentials = JSON.parse(readFileSync(file, "utf8"));
       await signIn({
         username: credentials.email,

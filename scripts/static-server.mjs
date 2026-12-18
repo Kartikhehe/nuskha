@@ -23,6 +23,8 @@ const server = http.createServer(async (req, res) => {
     let name = decodeURIComponent(url.pathname);
     if (/^\/recipe\/[\w-]+\/?$/.test(name)) name = "/recipe/view/";
     if (/^\/r\/[\w-]+\/?$/.test(name)) name = "/r/view/";
+    if (/^\/app\/r\/[\w-]+\/timeline\/?$/.test(name))
+      name = "/app/r/view/timeline/";
     let file = path.resolve(root, "." + name);
     if (file !== root && !file.startsWith(root + path.sep)) throw Error();
     if ((await stat(file)).isDirectory()) file = path.join(file, "index.html");
