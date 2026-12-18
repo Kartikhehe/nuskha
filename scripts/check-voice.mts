@@ -7,7 +7,7 @@
  * public sample recording. Prints only status words and counts, never tokens
  * or URLs. Pass --keep to leave the recipe in place (for sample export).
  */
-import { readFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import assert from "node:assert/strict";
 import { Amplify } from "aws-amplify";
 import { signIn, signOut, fetchAuthSession } from "aws-amplify/auth";
@@ -76,6 +76,11 @@ for (const card of await op("shelf", {}))
     card.title === "Beet, carrot, apple and ginger juice"
   )
     await op("removeRecipe", { id: card.id });
+if (process.argv.includes("--cleanup")) {
+  step("cleaned up");
+  await signOut();
+  process.exit(0);
+}
 const bytes = readFileSync("public/sample/recording.mp4");
 const upload = await op("beginUpload", {
   title: "Beet, carrot, apple and ginger juice",
@@ -165,6 +170,17 @@ if (!doc.puchoDadi.length)
 const link = await op("createAnswerLink", { id: upload.id });
 assert.match(link.token, /^[\w-]{43}$/);
 step("answer link");
+if (process.argv.includes("--link-only")) {
+  // For the browser check: the token stays in the ignored .qa folder.
+  writeFileSync(
+    ".qa/pucho-link.json",
+    JSON.stringify({ token: link.token, id: upload.id }),
+    { mode: 0o600 },
+  );
+  step("link saved for the browser check");
+  await signOut();
+  process.exit(0);
+}
 await signOut();
 
 const questions = await op("getAnswerQuestions", {

@@ -93,7 +93,7 @@ export async function answerStage(event: unknown) {
     return { answerId };
   }
   if (op === "answerTranscribe") {
-    const hindi = r.languages.includes("hi-IN") || !r.languages.length;
+    // The cook may answer in Hindi or English whatever the recording used.
     try {
       await speech.send(
         new StartTranscriptionJobCommand({
@@ -101,12 +101,8 @@ export async function answerStage(event: unknown) {
           Media: { MediaFileUri: "s3://" + bucket + "/" + a.key },
           OutputBucketName: bucket,
           OutputKey: transcriptKey(r.owner, r.id, answerId),
-          ...(hindi && r.languages.length > 1
-            ? {
-                IdentifyLanguage: true,
-                LanguageOptions: ["hi-IN", "en-IN"],
-              }
-            : { LanguageCode: hindi ? "hi-IN" : "en-IN" }),
+          IdentifyLanguage: true,
+          LanguageOptions: ["hi-IN", "en-IN"],
         }),
       );
     } catch (e) {
