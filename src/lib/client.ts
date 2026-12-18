@@ -6,6 +6,7 @@ import type { Schema } from "../../amplify/data/resource";
 import { z } from "zod";
 import { RecipeDocSchema } from "./recipe";
 export const cardSchema = z.object({
+  owned: z.boolean().optional(),
   id: z.uuid(),
   title: z.string(),
   cookName: z.string(),
@@ -27,6 +28,8 @@ export const bookSchema = z.object({
   captions: z.string().optional(),
   images: z.record(z.string(), z.string()),
   hasShare: z.boolean().optional(),
+  role: z.enum(["owner", "editor", "viewer"]).optional(),
+  familyId: z.string().optional(),
   credit: z
     .object({
       creator: z.string(),
@@ -63,6 +66,17 @@ export function configure() {
   return init;
 }
 type Op =
+  | "listFamilies"
+  | "getFamily"
+  | "recipeHistory"
+  | "getMediaUrls"
+  | "createFamily"
+  | "createInvite"
+  | "acceptInvite"
+  | "revokeInvite"
+  | "changeMember"
+  | "addCook"
+  | "assignFamily"
   | "beginUpload"
   | "resumeUpload"
   | "finishUpload"
@@ -100,7 +114,11 @@ export async function request<T>(
       ? await client.queries.getSharedRecipe(params, {
           authMode: "identityPool",
         })
-      : op === "exportRecipe" ||
+      : op === "listFamilies" ||
+          op === "getFamily" ||
+          op === "recipeHistory" ||
+          op === "getMediaUrls" ||
+          op === "exportRecipe" ||
           op === "getProfile" ||
           op === "shelf" ||
           op === "openRecipe" ||

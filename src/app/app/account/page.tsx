@@ -94,7 +94,7 @@ function Account() {
         2,
       ),
     );
-    for (const card of cards) {
+    for (const card of cards.filter((card) => card.owned !== false)) {
       let cursor: string | null = null;
       const media = [];
       do {

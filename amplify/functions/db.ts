@@ -31,6 +31,8 @@ export type Row = {
   languages: string[];
   status: string;
   consentAt?: string;
+  familyId?: string;
+  cookId?: string;
   durationSec: number;
   mime: string;
   bytes: number;

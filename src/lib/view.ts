@@ -21,6 +21,8 @@ export type Notebook = {
   captions?: string;
   images: Record<string, string>;
   hasShare?: boolean;
+  role?: "owner" | "editor" | "viewer";
+  familyId?: string;
   credit?: {
     creator: string;
     work: string;

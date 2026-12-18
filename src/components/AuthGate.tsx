@@ -372,6 +372,7 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
     <div key={user}>
       <div className="session-bar">
         <span>Private family notebook</span>
+        {features.family && <Link href="/app/family">Parivaar</Link>}
         {features.account && <Link href="/app/account">Account</Link>}
         <button
           onClick={() =>

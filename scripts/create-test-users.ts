@@ -20,8 +20,30 @@ const aws = (...args: string[]) =>
     { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] },
   );
 const pool = outputs.auth.user_pool_id;
-const stacks = JSON.parse(execFileSync("aws", ["cloudformation","describe-stack-resources","--physical-resource-id",pool,"--region",outputs.auth.aws_region,"--output","json"],{encoding:"utf8"})).StackResources;
-if (!stacks.some((s:{StackName:string,PhysicalResourceId:string})=>s.PhysicalResourceId===pool && /^amplify-nuskha-.*-sandbox-/.test(s.StackName)) || !process.argv.includes("--sandbox"))
+const stacks = JSON.parse(
+  execFileSync(
+    "aws",
+    [
+      "cloudformation",
+      "describe-stack-resources",
+      "--physical-resource-id",
+      pool,
+      "--region",
+      outputs.auth.aws_region,
+      "--output",
+      "json",
+    ],
+    { encoding: "utf8" },
+  ),
+).StackResources;
+if (
+  !stacks.some(
+    (s: { StackName: string; PhysicalResourceId: string }) =>
+      s.PhysicalResourceId === pool &&
+      /^amplify-nuskha-.*-sandbox-/.test(s.StackName),
+  ) ||
+  !process.argv.includes("--sandbox")
+)
   throw Error("Select a Nuskha sandbox with --sandbox.");
 for (const label of ["owner", "editor", "viewer", "erasure"]) {
   const file = join(dir, label + ".json");

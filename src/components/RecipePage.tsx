@@ -3,6 +3,8 @@ import { useCallback, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { z } from "zod";
+import { FamilyRecipe } from "./FamilyRecipe";
+import { features } from "@/config/features";
 import { AuthGate } from "./AuthGate";
 import { Reader } from "./Reader";
 import { bookSchema, request, message } from "@/lib/client";
@@ -141,14 +143,18 @@ function Owned({ id }: { id: string }) {
           {book.doc && book.status === "READY" ? (
             <Reader
               book={book}
-              save={async (correction) => {
-                await request(
-                  "editRecipe",
-                  { id, revision: book.revision, correction },
-                  z.object({ saved: z.boolean() }),
-                );
-                await load();
-              }}
+              save={
+                book.role === "viewer"
+                  ? undefined
+                  : async (correction) => {
+                      await request(
+                        "editRecipe",
+                        { id, revision: book.revision, correction },
+                        z.object({ saved: z.boolean() }),
+                      );
+                      await load();
+                    }
+              }
             />
           ) : (
             <>
@@ -191,113 +197,124 @@ function Owned({ id }: { id: string }) {
             ["CHECKING", "PROCESSING", "FAILED"].includes(book.status)) && (
             <Timeline id={id} replay={query.get("replay") === "1"} />
           )}
-          <div className="panel stack">
-            <h3>Family notebook settings</h3>
-            {book.status === "READY" && (
-              <>
-                <form
-                  className="row"
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    const title = new FormData(e.currentTarget).get("title");
-                    void run(() =>
-                      request(
-                        "editRecipe",
-                        { id, revision: book.revision, title },
-                        z.object({ saved: z.boolean() }),
-                      ),
-                    );
-                  }}
-                >
-                  <label>
-                    Recipe title{" "}
-                    <input
-                      name="title"
-                      required
-                      maxLength={100}
-                      defaultValue={book.title}
-                    />
-                  </label>
-                  <button disabled={busy} className="secondary">
-                    Save title
-                  </button>
-                </form>
-                <div className="row">
+          {features.family && <FamilyRecipe book={book} reload={load} />}
+          {book.role !== "viewer" && (
+            <div className="panel stack">
+              <h3>Family notebook settings</h3>
+              {book.status === "READY" && (
+                <>
+                  <form
+                    className="row"
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      const title = new FormData(e.currentTarget).get("title");
+                      void run(() =>
+                        request(
+                          "editRecipe",
+                          { id, revision: book.revision, title },
+                          z.object({ saved: z.boolean() }),
+                        ),
+                      );
+                    }}
+                  >
+                    <label>
+                      Recipe title{" "}
+                      <input
+                        name="title"
+                        required
+                        maxLength={100}
+                        defaultValue={book.title}
+                      />
+                    </label>
+                    <button disabled={busy} className="secondary">
+                      Save title
+                    </button>
+                  </form>
+                  {book.role !== "editor" && (
+                    <div className="row">
+                      <button
+                        className="secondary"
+                        disabled={busy}
+                        onClick={() =>
+                          void run(async () => {
+                            const r = await request(
+                              "createShareLink",
+                              { id },
+                              z.object({ token: z.string() }),
+                            );
+                            setShare(location.origin + "/r/" + r.token);
+                          })
+                        }
+                      >
+                        {book.hasShare
+                          ? "Replace share link"
+                          : "Create family share link"}
+                      </button>
+                      {book.hasShare && (
+                        <button
+                          className="secondary"
+                          disabled={busy}
+                          onClick={() =>
+                            void run(async () => {
+                              await request(
+                                "revokeShareLink",
+                                { id },
+                                z.unknown(),
+                              );
+                              setShare("");
+                            })
+                          }
+                        >
+                          Revoke link
+                        </button>
+                      )}
+                    </div>
+                  )}
+                  {share && (
+                    <label>
+                      Read-only family link{" "}
+                      <input
+                        readOnly
+                        value={share}
+                        onFocus={(e) => e.target.select()}
+                      />
+                    </label>
+                  )}
+                  <Link href={"?replay=1"}>Replay processing history</Link>
+                </>
+              )}
+              {book.role !== "editor" && (
+                <div>
                   <button
                     className="secondary"
                     disabled={busy}
-                    onClick={() =>
-                      void run(async () => {
-                        const r = await request(
-                          "createShareLink",
+                    onClick={async () => {
+                      if (
+                        !window.confirm(
+                          "Permanently delete this recipe, its recording, captions and frames?",
+                        )
+                      )
+                        return;
+                      setBusy(true);
+                      try {
+                        await request(
+                          "removeRecipe",
                           { id },
-                          z.object({ token: z.string() }),
+                          z.object({ deleted: z.boolean() }),
                         );
-                        setShare(location.origin + "/r/" + r.token);
-                      })
-                    }
-                  >
-                    {book.hasShare
-                      ? "Replace share link"
-                      : "Create family share link"}
-                  </button>
-                  {book.hasShare && (
-                    <button
-                      className="secondary"
-                      disabled={busy}
-                      onClick={() =>
-                        void run(async () => {
-                          await request("revokeShareLink", { id }, z.unknown());
-                          setShare("");
-                        })
+                        router.replace("/library");
+                      } catch (e) {
+                        setError(message(e));
+                        setBusy(false);
                       }
-                    >
-                      Revoke link
-                    </button>
-                  )}
+                    }}
+                  >
+                    Delete recipe and recording
+                  </button>
                 </div>
-                {share && (
-                  <label>
-                    Read-only family link{" "}
-                    <input
-                      readOnly
-                      value={share}
-                      onFocus={(e) => e.target.select()}
-                    />
-                  </label>
-                )}
-                <Link href={"?replay=1"}>Replay processing history</Link>
-              </>
-            )}
-            <div>
-              <button
-                className="secondary"
-                disabled={busy}
-                onClick={async () => {
-                  if (
-                    !window.confirm(
-                      "Permanently delete this recipe, its recording, captions and frames?",
-                    )
-                  )
-                    return;
-                  setBusy(true);
-                  try {
-                    await request(
-                      "removeRecipe",
-                      { id },
-                      z.object({ deleted: z.boolean() }),
-                    );
-                    router.replace("/library");
-                  } catch (e) {
-                    setError(message(e));
-                    setBusy(false);
-                  }
-                }}
-              >
-                Delete recipe and recording
-              </button>
+              )}
             </div>
-          </div>
+          )}
         </>
       )}
     </section>

@@ -11,6 +11,7 @@ import {
   QueryCommand,
   ScanCommand,
 } from "@aws-sdk/lib-dynamodb";
+import { removeMemberships } from "./family";
 import { randomUUID } from "node:crypto";
 import {
   db,
@@ -122,6 +123,7 @@ export async function purgeRecipe(r: Row) {
     "transcripts/" + r.owner + "/" + r.id + "/",
   ])
     await clear(prefix);
+  if (r.shareDigest) await clear("shared/" + r.shareDigest + "/");
   if (r.shareDigest)
     await db.send(
       new DeleteCommand({
@@ -191,6 +193,7 @@ export async function eraseBatch(
   if (remaining.Count) return { done: false, cursor: null };
   if (remaining.LastEvaluatedKey)
     return { done: false, cursor: remaining.LastEvaluatedKey };
+  await removeMemberships(owner);
   for (const prefix of ["videos/", "frames/", "transcripts/"])
     await clear(prefix + owner + "/");
   await db.send(
