@@ -37,14 +37,38 @@ try {
   const cue = page.locator("aside.cue").last();
   await cue.scrollIntoViewIfNeeded();
   await cue.screenshot({ path: join(dir, "07-cue-cards-desktop.png") });
+  await page.getByRole("tab", { name: /^Pucho / }).click();
   const questions = page
     .locator("section.panel")
     .filter({ has: page.getByRole("heading", { name: /^Pucho / }) });
   await questions.screenshot({ path: join(dir, "08-pucho-dadi-desktop.png") });
+  await page.getByRole("tab", { name: "Timeline" }).click();
+  await page.getByText("Said", { exact: true }).first().waitFor();
+  await page
+    .getByRole("heading", { name: "Evidence timeline" })
+    .evaluate((el) => el.scrollIntoView({ block: "start" }));
+  await page.waitForTimeout(400);
+  await shot("12-timeline-desktop");
+  await page.getByRole("tab", { name: "Recipe" }).click();
   await page.setViewportSize(phone);
   await page.getByRole("button", { name: "Start Cook Mode" }).click();
   await page.getByRole("dialog").waitFor();
   await shot("09-cook-mode-mobile");
+  const night = await browser.newPage({ viewport: desktop });
+  await night.addInitScript(() =>
+    localStorage.setItem(
+      "nuskha-prefs",
+      JSON.stringify({ lang: "en", theme: "angithi", dadi: false }),
+    ),
+  );
+  await night.goto(new URL("/sample/", base).href);
+  await night.getByRole("button", { name: "Start Cook Mode" }).waitFor();
+  await night.evaluate(() => document.fonts.ready);
+  await night.screenshot({
+    path: join(dir, "16-dark-angithi-desktop.png"),
+    animations: "disabled",
+  });
+  await night.close();
   if (process.env.QA_ACCOUNT_FILE) {
     const qa = JSON.parse(await readFile(process.env.QA_ACCOUNT_FILE, "utf8"));
     await page.setViewportSize(desktop);
@@ -61,7 +85,16 @@ try {
       .getByLabel("Cooking video", { exact: true })
       .waitFor({ timeout: 45000 });
     await shot("03-upload-desktop");
-    await go("/recipe/" + qa.id + "/?replay=1");
+    await go("/app/account/");
+    await page.getByRole("heading", { level: 1 }).waitFor({ timeout: 45000 });
+    // Keep the test account's address out of the image.
+    await page.getByText(qa.email, { exact: true }).evaluate((el) => {
+      el.textContent = "family.cook@example.com";
+    });
+    await shot("17-account-security-desktop");
+  }
+  if (process.env.QA_ACCOUNT_FILE && process.env.QA_REPLAY_ID) {
+    await go("/recipe/" + process.env.QA_REPLAY_ID + "/?replay=1");
     const timeline = page
       .locator("section.panel")
       .filter({ has: page.getByText("REPLAY OF A REAL RUN", { exact: true }) });
