@@ -10,8 +10,12 @@ import {
   ScanEye,
   NotebookPen,
   Video,
+  Users,
+  ShieldCheck,
 } from "lucide-react";
 import { KitchenPrint } from "@/components/KitchenPrint";
+import { ThodaChip } from "@/components/ThodaChip";
+import { measuredAverage } from "@/config/measured";
 async function samplePreview() {
   try {
     const data = z
@@ -40,8 +44,74 @@ async function samplePreview() {
     return undefined;
   }
 }
+const faq = [
+  [
+    "Does it understand Hindi?",
+    "Yes. Nuskha listens in Hindi and Indian English, and keeps her words as she said them, next to the English recipe.",
+  ],
+  [
+    "What if she never says an amount?",
+    "Nuskha reads the spoon, katori or handful in the frame and writes an estimate, clearly marked. Anything it cannot see becomes a question for her.",
+  ],
+  [
+    "Does Dadi need an account or an app?",
+    "No. You send her a link on WhatsApp. She hears each question read aloud in Hindi and answers by pressing one big button.",
+  ],
+  [
+    "Who can see our recordings?",
+    "Only you, and the family members you invite. A share link is optional, expires, and can be revoked. Nothing is used to train a model.",
+  ],
+  [
+    "Can we delete everything?",
+    "Yes. Delete just the original video and keep the recipe, delete a recipe, or erase your whole account. You can download everything first.",
+  ],
+] as const;
+function MiniTimeline() {
+  // An illustration of the evidence timeline: what she said, did and showed.
+  const said = [40, 150, 260],
+    done = [58, 168, 300],
+    seen = [70, 182, 312];
+  return (
+    <svg
+      viewBox="0 0 360 150"
+      role="img"
+      aria-labelledby="mini-tl"
+      className="mini-timeline"
+    >
+      <title id="mini-tl">
+        Three lanes: what she said, what she did and what the camera saw, with
+        threads joining each instruction to its evidence.
+      </title>
+      {(
+        [
+          ["Said", 30, said],
+          ["Done", 75, done],
+          ["Seen", 120, seen],
+        ] as const
+      ).map(([label, y, xs]) => (
+        <g key={label}>
+          <text x="0" y={y + 4} className="mt-label">
+            {label}
+          </text>
+          <line x1="44" x2="356" y1={y} y2={y} className="mt-lane" />
+          {xs.map((x) => (
+            <circle key={x} cx={x} cy={y} r="6" className={"mt-dot " + label} />
+          ))}
+        </g>
+      ))}
+      {said.map((x, i) => (
+        <path
+          key={x}
+          className="mt-thread"
+          d={`M${x} 36 C${x} 55 ${done[i]} 55 ${done[i]} 69 M${done[i]} 81 C${done[i]} 100 ${seen[i]} 100 ${seen[i]} 114`}
+        />
+      ))}
+    </svg>
+  );
+}
 export default async function Home() {
   const preview = await samplePreview();
+  const measured = measuredAverage();
   return (
     <>
       <section className="hero">
@@ -160,6 +230,98 @@ export default async function Home() {
             </article>
           ))}
         </div>
+      </section>
+      <section className="process home-band">
+        <div className="home-split">
+          <div>
+            <p className="eyebrow">
+              <i /> ANDAAZ SE
+            </p>
+            <h2>A guess, until she says so.</h2>
+            <p className="lede">
+              Every measure shows where it came from. Dashed is Nuskha’s
+              estimate from the video. Dotted is her own measure, learned from
+              earlier confirmations. Solid green is confirmed by the family or
+              by her voice.
+            </p>
+          </div>
+          <ThodaChip />
+        </div>
+      </section>
+      <section className="process home-band">
+        <div className="home-split">
+          <MiniTimeline />
+          <div>
+            <p className="eyebrow">
+              <i /> THE EVIDENCE
+            </p>
+            <h2>Every line, traced to the moment.</h2>
+            <p className="lede">
+              Open the timeline and each step is threaded to what she said, what
+              her hands did and what the camera saw. Tap any line and the video
+              jumps there.
+            </p>
+            <Link className="text-link" href="/sample">
+              Open the sample timeline <ArrowRight size={16} />
+            </Link>
+          </div>
+        </div>
+      </section>
+      <section className="process home-band">
+        <div className="promise-grid">
+          <article>
+            <Users size={24} aria-hidden="true" />
+            <h3>Made for families</h3>
+            <p>
+              One shelf for the whole family, with roles for who can change a
+              recipe. The cook answers questions from a WhatsApp link, by voice,
+              in Hindi. Cook mode reads each step aloud and keeps the screen on.
+            </p>
+          </article>
+          <article>
+            <ShieldCheck size={24} aria-hidden="true" />
+            <h3>Our privacy promise</h3>
+            <p>
+              Separate consent for each use, in English and Hindi. Recordings
+              stay private to your family, are never used to train a model, and
+              can be deleted at any time.{" "}
+              <Link href="/privacy">How we handle recordings</Link>
+            </p>
+          </article>
+        </div>
+      </section>
+      <section className="process home-band aws-strip" aria-labelledby="aws">
+        <h2 id="aws">Built on AWS</h2>
+        <p>
+          Amazon Transcribe for her words · Amazon Nova on Bedrock with Strands
+          Agents to read her hands · AWS Elemental MediaConvert for frames ·
+          Amazon Polly for her questions read aloud · Bedrock Guardrails to
+          screen what is said · Step Functions, Lambda, AppSync, DynamoDB, S3
+          and Cognito to hold it together.
+          {measured && (
+            <>
+              {" "}
+              Turning a {measured.minutes}-minute recording into a recipe has
+              averaged{" "}
+              <strong>
+                ${measured.usd.toFixed(2)} (₹{Math.round(measured.inr)})
+              </strong>{" "}
+              in AWS charges, measured from {measured.runs} live runs.
+            </>
+          )}
+        </p>
+        <Link className="text-link" href="/how-it-works">
+          How it works <ArrowRight size={16} />
+        </Link>
+      </section>
+      <section className="process home-band faq" aria-labelledby="faq">
+        <h2 id="faq">Questions families ask</h2>
+        {faq.map(([q, a]) => (
+          <details key={q}>
+            <summary>{q}</summary>
+            <p>{a}</p>
+          </details>
+        ))}
       </section>
     </>
   );

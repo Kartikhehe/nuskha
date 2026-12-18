@@ -1,0 +1,93 @@
+.about h2 {
+  margin: 56px 0 18px;
+}
+.about p,
+.about li,
+.about dd {
+  font-size: 16px;
+  line-height: 1.75;
+}
+.about p {
+  max-width: 64ch;
+}
+.about-cite {
+  font-size: 11px;
+  line-height: 0;
+  margin-left: 2px;
+}
+.about-cite a {
+  color: var(--gajar);
+  font-weight: 700;
+  text-decoration: none;
+}
+.about-cite a:hover {
+  text-decoration: underline;
+}
+.about-list {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding-left: 20px;
+}
+.about-list li::marker {
+  color: var(--kesar);
+}
+.about-moment {
+  border-left: 4px solid var(--kesar);
+}
+.about-moment h3 {
+  font-size: 22px;
+}
+.about-moment p {
+  margin: 8px 0 0;
+  color: var(--muted);
+}
+.about-heading {
+  margin: 56px 0 18px;
+}
+.about .about-heading h2 {
+  margin: 0;
+}
+.about-plans,
+.about-risks {
+  display: grid;
+  gap: 0;
+  margin: 18px 0;
+  border-top: 1px solid var(--line);
+}
+.about-plans > div,
+.about-risks > div {
+  display: grid;
+  grid-template-columns: minmax(150px, 30%) 1fr;
+  gap: 8px 24px;
+  padding: 16px 0;
+  border-bottom: 1px solid var(--line);
+}
+.about-plans dt,
+.about-risks dt {
+  font: 500 20px var(--display);
+  letter-spacing: -0.02em;
+}
+.about-plans dd,
+.about-risks dd {
+  margin: 0;
+}
+.about-rates td {
+  font-variant-numeric: tabular-nums;
+}
+.about-sources {
+  display: grid;
+  gap: 10px;
+  padding-left: 22px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.about-sources a {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 640px) {
+  .about-plans > div,
+  .about-risks > div {
+    grid-template-columns: 1fr;
+  }
+}
