@@ -47,6 +47,10 @@ const schema = a.schema({
   revokeShareLink: mutation(),
   removeRecipe: mutation(),
   shelf: query(),
+  exportRecipe: query(),
+  getProfile: query(),
+  saveProfile: mutation(),
+  eraseAccount: mutation(),
   openRecipe: query(),
   pipelineStatus: query(),
   getSharedRecipe: a

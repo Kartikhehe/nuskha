@@ -108,7 +108,7 @@ test("private uploads require sign-in", async ({ page }) => {
   );
   await page.goto("/upload/");
   await expect(
-    page.getByRole("button", { name: "Sign in", exact: true }),
+    page.getByRole("button", { name: /Get a code on email|^Sign in$/ }),
   ).toBeVisible();
   await expect(page.getByLabel("Cooking video", { exact: true })).toHaveCount(
     0,

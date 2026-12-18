@@ -16,6 +16,13 @@ import { data } from "./data/resource";
 import { storage } from "./storage/resource";
 import { api, worker } from "./functions/resource";
 const b = defineBackend({ auth, data, storage, api, worker });
+const userPool = b.auth.resources.cfnResources.cfnUserPool;
+userPool.addPropertyOverride("Policies.PasswordPolicy.MinimumLength", 10);
+userPool.addPropertyOverride("Policies.PasswordPolicy.RequireSymbols", false);
+b.auth.resources.cfnResources.cfnUserPoolClient.addPropertyOverride(
+  "PreventUserExistenceErrors",
+  "ENABLED",
+);
 const scope = Stack.of(b.api.resources.lambda),
   pipeline = b.createStack("pipeline"),
   bucket = b.storage.resources.bucket as s3.Bucket,
@@ -224,3 +231,71 @@ const machine = new sf.StateMachine(pipeline, "Pipeline", {
   tracingEnabled: true,
 });
 serviceRole.grantPassRole(machine.role);
+
+const eraseName = name.replace("pipeline", "erase");
+const eraseArn = arn("states", "stateMachine", eraseName);
+b.api.addEnvironment("ERASURE_ARN", eraseArn);
+add(b.api.resources.lambda, ["states:StartExecution"], [eraseArn]);
+add(
+  b.api.resources.lambda,
+  ["states:DescribeExecution"],
+  [
+    arn("states", "execution", eraseName + ":*"),
+    arn("states", "execution", name + ":*"),
+  ],
+);
+const initiate = new sf.Pass(pipeline, "Prepare account cleanup", {
+  result: sf.Result.fromObject({ cursor: null }),
+  resultPath: "$.batch",
+});
+const drain = new tasks.LambdaInvoke(pipeline, "Remove private account data", {
+  lambdaFunction: b.api.resources.lambda,
+  payloadResponseOnly: true,
+  payload: sf.TaskInput.fromObject({
+    task: "eraseBatch",
+    "owner.$": "$.owner",
+    "cursor.$": "$.batch.cursor",
+  }),
+  resultPath: "$.batch",
+});
+drain.addRetry({
+  errors: ["States.ALL"],
+  maxAttempts: 5,
+  interval: Duration.seconds(5),
+  backoffRate: 2,
+});
+const again = new sf.Wait(pipeline, "Wait for active recipe jobs", {
+  time: sf.WaitTime.duration(Duration.seconds(12)),
+});
+const removeIdentity = new tasks.CallAwsService(
+  pipeline,
+  "Delete Cognito account",
+  {
+    service: "cognitoidentityprovider",
+    action: "adminDeleteUser",
+    parameters: {
+      UserPoolId: b.auth.resources.userPool.userPoolId,
+      "Username.$": "$.username",
+    },
+    iamResources: [b.auth.resources.userPool.userPoolArn],
+    iamAction: "cognito-idp:AdminDeleteUser",
+    resultPath: sf.JsonPath.DISCARD,
+  },
+);
+removeIdentity.addRetry({
+  errors: ["States.ALL"],
+  maxAttempts: 4,
+  interval: Duration.seconds(3),
+});
+const eraseFlow = initiate
+  .next(drain)
+  .next(
+    new sf.Choice(pipeline, "Data removal complete")
+      .when(sf.Condition.booleanEquals("$.batch.done", true), removeIdentity)
+      .otherwise(again.next(drain)),
+  );
+new sf.StateMachine(pipeline, "AccountErasure", {
+  stateMachineName: eraseName,
+  definitionBody: sf.DefinitionBody.fromChainable(eraseFlow),
+  timeout: Duration.hours(6),
+});

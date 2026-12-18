@@ -30,6 +30,7 @@ export type Row = {
   cookRelation: string;
   languages: string[];
   status: string;
+  consentAt?: string;
   durationSec: number;
   mime: string;
   bytes: number;

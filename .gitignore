@@ -20,3 +20,5 @@ public/aws-config.json
 public/.sample-*/
 .sample-export-*/
 .sample-release-lock/
+
+.qa/

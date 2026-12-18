@@ -1,5 +1,6 @@
 "use client";
 import { Amplify } from "aws-amplify";
+import { fetchAuthSession } from "aws-amplify/auth";
 import { generateClient } from "aws-amplify/api";
 import type { Schema } from "../../amplify/data/resource";
 import { z } from "zod";
@@ -70,6 +71,10 @@ type Op =
   | "createShareLink"
   | "revokeShareLink"
   | "removeRecipe"
+  | "exportRecipe"
+  | "getProfile"
+  | "saveProfile"
+  | "eraseAccount"
   | "shelf"
   | "openRecipe"
   | "pipelineStatus"
@@ -82,13 +87,24 @@ export async function request<T>(
   await configure();
   const client = generateClient<Schema>();
   const params = { input: JSON.stringify(input) };
-  const opts = { authMode: "userPool" as const };
+  const idToken =
+    op === "getSharedRecipe"
+      ? undefined
+      : (await fetchAuthSession()).tokens?.idToken?.toString();
+  const opts = {
+    authMode: "userPool" as const,
+    ...(idToken && { headers: { Authorization: idToken } }),
+  };
   const response =
     op === "getSharedRecipe"
       ? await client.queries.getSharedRecipe(params, {
           authMode: "identityPool",
         })
-      : op === "shelf" || op === "openRecipe" || op === "pipelineStatus"
+      : op === "exportRecipe" ||
+          op === "getProfile" ||
+          op === "shelf" ||
+          op === "openRecipe" ||
+          op === "pipelineStatus"
         ? await client.queries[op](params, opts)
         : await client.mutations[op](params, opts);
   if (response.errors?.length) throw Error(response.errors[0].message);

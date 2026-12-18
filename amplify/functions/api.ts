@@ -2,9 +2,7 @@ import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { z } from "zod";
 import {
   GetCommand,
-  PutCommand,
   QueryCommand,
-  DeleteCommand,
   TransactWriteCommand,
 } from "@aws-sdk/lib-dynamodb";
 import {
@@ -13,6 +11,7 @@ import {
   ListPartsCommand,
   CompleteMultipartUploadCommand,
   HeadObjectCommand,
+  ListObjectsV2Command,
   AbortMultipartUploadCommand,
 } from "@aws-sdk/client-s3";
 import {
@@ -36,6 +35,13 @@ import {
   updateRow,
   type Row,
 } from "./db";
+import {
+  erasure,
+  requestErasure,
+  admissionCheck,
+  eraseBatch,
+  purgeRecipe,
+} from "./erasure";
 import { present } from "./presentation";
 import type { Stage } from "../../src/lib/view";
 const states = new SFNClient({}),
@@ -97,7 +103,17 @@ async function launch(r: Row) {
 const eventSchema = z.object({
   fieldName: z.string(),
   arguments: z.object({ input: z.unknown() }),
-  identity: z.object({ sub: z.string().optional() }).passthrough().nullish(),
+  identity: z
+    .object({
+      sub: z.string().optional(),
+      claims: z
+        .object({
+          email_verified: z.union([z.boolean(), z.string()]).optional(),
+        })
+        .optional(),
+    })
+    .passthrough()
+    .nullish(),
 });
 async function handleRequest(event: unknown) {
   const ev = eventSchema.parse(event);
@@ -121,7 +137,12 @@ async function handleRequest(event: unknown) {
       )
     ).Item;
     const r = mapping ? await readRow(mapping.recipeId) : null;
-    if (!r || r.status !== "READY" || r.shareDigest !== hash)
+    if (
+      !r ||
+      r.status !== "READY" ||
+      r.shareDigest !== hash ||
+      (await erasure(r.owner))
+    )
       throw Error("This family link is unavailable.");
     return present(r, true);
   }
@@ -129,6 +150,38 @@ async function handleRequest(event: unknown) {
     .string()
     .regex(/^[a-zA-Z0-9-]{1,128}$/)
     .parse(ev.identity?.sub);
+  if (op === "eraseAccount") {
+    z.object({ confirmation: z.literal("DELETE") }).parse(input);
+    const username = z.string().min(1).max(128).parse(ev.identity?.username);
+    return requestErasure(owner, username);
+  }
+  if (await erasure(owner)) throw Error("Account deletion is in progress.");
+  if (op === "getProfile" || op === "saveProfile") {
+    const key = { id: "profile:" + owner };
+    if (op === "saveProfile") {
+      const profile = z
+        .object({
+          name: z.string().trim().max(80),
+          language: z.enum(["en", "hi"]),
+        })
+        .parse(input);
+      await db.send(
+        new TransactWriteCommand({
+          TransactItems: [
+            admissionCheck(owner),
+            { Put: { TableName: ledger, Item: { ...key, ...profile } } },
+          ],
+        }),
+      );
+      return profile;
+    }
+    const saved = (
+      await db.send(
+        new GetCommand({ TableName: ledger, Key: key, ConsistentRead: true }),
+      )
+    ).Item;
+    return { name: saved?.name ?? "", language: saved?.language ?? "en" };
+  }
   if (op === "shelf") {
     let start: Record<string, unknown> | undefined;
     const list = [];
@@ -160,6 +213,14 @@ async function handleRequest(event: unknown) {
       start = res.LastEvaluatedKey;
     } while (start);
     return list;
+  }
+  if (
+    ["beginUpload", "resumeUpload", "finishUpload", "startProcessing"].includes(
+      op,
+    ) &&
+    ![true, "true"].includes(ev.identity?.claims?.email_verified ?? false)
+  ) {
+    throw Error("Verify your email and sign in again before uploading.");
   }
   if (op === "beginUpload") {
     const v = UploadSchema.parse(input),
@@ -201,18 +262,97 @@ async function handleRequest(event: unknown) {
       createdAt: now,
       updatedAt: now,
     };
-    await db.send(
-      new PutCommand({
-        TableName: table,
-        Item: { ...r, consentAt: now },
-        ConditionExpression: "attribute_not_exists(id)",
-      }),
-    );
+    try {
+      await db.send(
+        new TransactWriteCommand({
+          TransactItems: [
+            admissionCheck(owner),
+            {
+              Put: {
+                TableName: table,
+                Item: { ...r, consentAt: now },
+                ConditionExpression: "attribute_not_exists(id)",
+              },
+            },
+          ],
+        }),
+      );
+    } catch (error) {
+      await s3.send(
+        new AbortMultipartUploadCommand({
+          Bucket: bucket,
+          Key: videoKey,
+          UploadId: r.uploadId,
+        }),
+      );
+      throw error;
+    }
     return transfer(r);
   }
   const { id } = idInput.parse(input);
   const r = await readRow(id);
   if (!r || r.owner !== owner) throw Error("Recipe unavailable.");
+  if (op === "exportRecipe") {
+    const { cursor } = z
+      .object({ cursor: z.string().max(4000).nullish() })
+      .parse(input);
+    const decoded = cursor
+      ? z
+          .object({
+            index: z.number().int().min(0).max(2),
+            token: z.string().optional(),
+          })
+          .parse(JSON.parse(Buffer.from(cursor, "base64url").toString()))
+      : { index: 0, token: undefined };
+    const prefixes = [
+      r.root,
+      "frames/" + owner + "/" + id + "/",
+      "transcripts/" + owner + "/" + id + "/",
+    ];
+    const page = await s3.send(
+      new ListObjectsV2Command({
+        Bucket: bucket,
+        Prefix: prefixes[decoded.index],
+        MaxKeys: 100,
+        ContinuationToken: decoded.token,
+      }),
+    );
+    const files = await Promise.all(
+      (page.Contents ?? [])
+        .filter((o) => o.Key?.startsWith(prefixes[decoded.index]))
+        .map(async (o) => ({
+          name:
+            ["original", "frames", "transcripts"][decoded.index] +
+            "/" +
+            o.Key!.slice(prefixes[decoded.index].length),
+          url: await signed(o.Key!),
+        })),
+    );
+    const next = page.NextContinuationToken
+      ? { index: decoded.index, token: page.NextContinuationToken }
+      : decoded.index < 2
+        ? { index: decoded.index + 1 }
+        : null;
+    return {
+      ...(!cursor && {
+        recipe: {
+          id,
+          title: r.title,
+          cook: r.cookName,
+          relation: r.cookRelation,
+          languages: r.languages,
+          status: r.status,
+          createdAt: r.createdAt,
+          document: r.doc,
+          consentAt: r.consentAt,
+        },
+      }),
+      files,
+      cursor: next
+        ? Buffer.from(JSON.stringify(next)).toString("base64url")
+        : null,
+    };
+  }
   log.info("Notebook request", { recipeId: id, operation: op });
   if (op === "resumeUpload") return transfer(r);
   if (op === "finishUpload") {
@@ -374,32 +514,7 @@ async function handleRequest(event: unknown) {
           )
             throw e;
         });
-    if (r.status === "UPLOADING" && r.uploadId)
-      await s3
-        .send(
-          new AbortMultipartUploadCommand({
-            Bucket: bucket,
-            Key: r.videoKey,
-            UploadId: r.uploadId,
-          }),
-        )
-        .catch((e) => {
-          if (e.name !== "NoSuchUpload") throw e;
-        });
-    for (const prefix of [
-      r.root,
-      "frames/" + owner + "/" + id + "/",
-      "transcripts/" + owner + "/" + id + "/",
-    ])
-      await clear(prefix);
-    if (r.shareDigest)
-      await db.send(
-        new DeleteCommand({
-          TableName: ledger,
-          Key: { id: "share:" + r.shareDigest },
-        }),
-      );
-    await db.send(new DeleteCommand({ TableName: table, Key: { id } }));
+    await purgeRecipe({ ...r, status: "DELETING" });
     return { deleted: true };
   }
   if (r.status !== "READY" || !r.doc)
@@ -495,6 +610,21 @@ async function handleRequest(event: unknown) {
 
 export async function handler(event: unknown) {
   try {
+    if (
+      event &&
+      typeof event === "object" &&
+      "task" in event &&
+      event.task === "eraseBatch" &&
+      !("fieldName" in event)
+    ) {
+      const input = z
+        .object({
+          owner: z.string().regex(/^[a-zA-Z0-9-]{1,128}$/),
+          cursor: z.record(z.string(), z.unknown()).nullish(),
+        })
+        .parse(event);
+      return eraseBatch(input.owner, input.cursor ?? undefined);
+    }
     return await handleRequest(event);
   } catch (error) {
     if (error instanceof z.ZodError)
