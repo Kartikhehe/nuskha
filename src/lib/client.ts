@@ -14,6 +14,7 @@ export const cardSchema = z.object({
   status: z.string(),
   createdAt: z.string(),
   answeredAt: z.string().optional(),
+  familyId: z.string().optional(),
   hero: z.url().optional(),
 });
 export const bookSchema = z.object({
@@ -31,6 +32,14 @@ export const bookSchema = z.object({
   images: z.record(z.string(), z.string()),
   audio: z.record(z.string(), z.string()).optional(),
   hasShare: z.boolean().optional(),
+  share: z
+    .object({
+      expiresAt: z.number(),
+      clips: z.boolean(),
+      faces: z.number(),
+      images: z.number(),
+    })
+    .optional(),
   hasAnswerLink: z.boolean().optional(),
   videoRemoved: z.boolean().optional(),
   purposes: z
@@ -117,7 +126,10 @@ type Op =
   | "getAnswerQuestions"
   | "beginAnswer"
   | "submitAnswer"
-  | "answerStatus";
+  | "answerStatus"
+  | "reportPage"
+  | "listReports"
+  | "resolveReport";
 const queries = [
   "listFamilies",
   "getFamily",
@@ -134,6 +146,7 @@ const queries = [
   "getDictionary",
   "getAnswerQuestions",
   "answerStatus",
+  "listReports",
 ] as const;
 type QueryOp = (typeof queries)[number];
 const queryOps = new Set<Op>(queries);
@@ -144,6 +157,7 @@ const guestOps = new Set<Op>([
   "beginAnswer",
   "submitAnswer",
   "answerStatus",
+  "reportPage",
 ]);
 export async function request<T>(
   op: Op,

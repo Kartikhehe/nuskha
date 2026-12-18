@@ -27,6 +27,8 @@ export type Notebook = {
   videoRemoved?: boolean;
   purposes?: { recipe: true; family: boolean; keepVideo: boolean };
   hasShare?: boolean;
+  /** Settings of the live family link, when it was made with face blurring. */
+  share?: { expiresAt: number; clips: boolean; faces: number; images: number };
   role?: "owner" | "editor" | "viewer";
   familyId?: string;
   credit?: {

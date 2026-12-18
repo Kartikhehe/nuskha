@@ -5,7 +5,8 @@
  *
  * Uses the disposable QA account in .qa/owner.json (or QA_ACCOUNT_FILE) and the credited
  * public sample recording. Prints only status words and counts, never tokens
- * or URLs. Pass --keep to leave the recipe in place (for sample export).
+ * or URLs. Pass --keep to leave the recipe in place (for sample export or
+ * check-share-reports.mts, with --family-consent).
  */
 import { readFileSync, writeFileSync } from "node:fs";
 import assert from "node:assert/strict";
@@ -61,6 +62,8 @@ async function op(name: string, input: object): Promise<any> {
   return typeof r.data === "string" ? JSON.parse(r.data) : r.data;
 }
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+// --family-consent records consent to family sharing, for share-link checks.
+const shareConsent = process.argv.includes("--family-consent");
 const step = (label: string, detail = "") =>
   console.log("✓ " + label + (detail ? " — " + detail : ""));
 
@@ -89,7 +92,7 @@ const upload = await op("beginUpload", {
   languages: ["en-IN"],
   mime: "video/mp4",
   consent: true,
-  purposes: { recipe: true, family: false, keepVideo: true },
+  purposes: { recipe: true, family: shareConsent, keepVideo: true },
   noticeVersion: NOTICE_VERSION,
   duration: 268.59,
   bytes: bytes.length,
@@ -102,7 +105,7 @@ await op("finishUpload", {
 });
 const consent = await op("getConsent", { id: upload.id });
 assert.equal(consent.noticeVersion, NOTICE_VERSION);
-assert.equal(consent.purposes.family, false);
+assert.equal(consent.purposes.family, shareConsent);
 step("upload and consent record", "notice " + consent.noticeVersion);
 
 const started = Date.now();

@@ -16,4 +16,10 @@ export const features = {
   andaaz: on(process.env.NEXT_PUBLIC_ANDAAZ),
   /** Language, theme and Dadi mode controls. */
   preferences: on(process.env.NEXT_PUBLIC_PREFERENCES),
+  /** "Report this page" on public pages and the reviewer page. */
+  reports: on(process.env.NEXT_PUBLIC_REPORTS),
+  /** Printable family cookbook with QR codes into the video. */
+  cookbook: on(process.env.NEXT_PUBLIC_COOKBOOK),
+  /** Service worker and recipes saved for use without a connection. */
+  offline: on(process.env.NEXT_PUBLIC_OFFLINE),
 };
