@@ -20,7 +20,7 @@ The service worker (`out/sw.js`, generated at build) caches only same-origin fil
 
 ## Hosting and ingestion
 
-The frontend is a static Amplify export. Its postbuild step externalizes inline Next.js scripts to same-origin content-hashed files before upload. This permits a production script policy of self with no inline allowance. Private S3 downloads need the AWS regional origin. A client-side upload check is advisory. The server validates container signature, object size, media duration and cooking content. Container identification checks format only. Check the release handoff for malware-scanning status.
+The frontend is a static Amplify export. Its postbuild step externalizes inline Next.js scripts to same-origin content-hashed files before upload. This permits a production script policy of self with no inline allowance. Private S3 downloads need the AWS regional origin. A client-side upload check is advisory. The server validates container signature, object size, media duration and cooking content. Container identification checks format only. Malware-scanning status is in [the release audit](GAP_REPORT.md).
 
 ## Cost controls
 
@@ -55,7 +55,7 @@ The infrastructure source specifies ARNs and action sets. The runtime and develo
 
 ## Accessibility deviation
 
-The brief specifies gajar #C94A17 for links and primary text. On the Dhoop paper background that measures 4.36:1, below the WCAG AA 4.5:1 minimum for body text, so text uses #B8441A while buttons keep #C94A17 as a fill with white text. axe WCAG 2 A/AA scans of the landing page, sample, method, privacy and about pages pass in both themes, including Dadi mode.
+The design palette specifies gajar #C94A17 for links and primary text. On the Dhoop paper background that measures 4.36:1, below the WCAG AA 4.5:1 minimum for body text, so text uses #B8441A while buttons keep #C94A17 as a fill with white text. axe WCAG 2 A/AA scans of the landing page, sample, method, privacy and about pages pass in both themes, including Dadi mode.
 
 ## Optional WAF
 
