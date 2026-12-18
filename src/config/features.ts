@@ -1,7 +1,19 @@
+/** Each feature can be switched off at build time with NEXT_PUBLIC_<NAME>=off. */
+const on = (value: string | undefined) => value !== "off";
 export const features = {
-  emailCode: process.env.NEXT_PUBLIC_EMAIL_CODE !== "off",
+  emailCode: on(process.env.NEXT_PUBLIC_EMAIL_CODE),
   passkeys: Boolean(process.env.NEXT_PUBLIC_RP_ID),
-  timeline: process.env.NEXT_PUBLIC_TIMELINE !== "off",
-  family: process.env.NEXT_PUBLIC_FAMILY !== "off",
-  account: process.env.NEXT_PUBLIC_ACCOUNT !== "off",
+  timeline: on(process.env.NEXT_PUBLIC_TIMELINE),
+  family: on(process.env.NEXT_PUBLIC_FAMILY),
+  account: on(process.env.NEXT_PUBLIC_ACCOUNT),
+  /** Voice answers from the cook through a /pucho link. */
+  puchoVoice: on(process.env.NEXT_PUBLIC_PUCHO_VOICE),
+  /** Grounded questions about a recipe. */
+  ask: on(process.env.NEXT_PUBLIC_ASK),
+  /** Full-screen cooking with read-aloud and timers. */
+  cookMode: on(process.env.NEXT_PUBLIC_COOK_MODE),
+  /** Kitchen kit and the learned measuring dictionary. */
+  andaaz: on(process.env.NEXT_PUBLIC_ANDAAZ),
+  /** Language, theme and Dadi mode controls. */
+  preferences: on(process.env.NEXT_PUBLIC_PREFERENCES),
 };

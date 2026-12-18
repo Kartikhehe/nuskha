@@ -1,0 +1,19 @@
+{
+  "name": "Nuskha — family recipes, measured",
+  "short_name": "Nuskha",
+  "description": "Turn a family cooking video into a recipe with real measurements, and keep it for the family.",
+  "start_url": "/library/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#fbf6ee",
+  "theme_color": "#fbf6ee",
+  "lang": "en-IN",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}
