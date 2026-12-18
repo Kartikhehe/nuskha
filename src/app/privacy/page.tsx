@@ -37,6 +37,30 @@ export default function Privacy() {
           screened before they change the recipe, and every change is marked as
           coming from her voice in the recipe history.
         </p>
+        <h3>Family links</h3>
+        <p>
+          A family link lets someone read one recipe without an account. Before
+          a link works, Amazon Rekognition looks for faces in each shared photo
+          and Nuskha pixelates every face it finds; the link serves only those
+          blurred copies. The original recording goes with a link only if you
+          tick that choice, and faces in video are not blurred. A link lasts 7
+          days, 30 days or until you revoke it, and replacing or revoking it
+          deletes its copies. Face detection can miss a face that is turned away
+          or partly hidden, so look at the shared page before you send it.
+        </p>
+        <h3>Report a page</h3>
+        <p>
+          Every public recipe page has “Report this page”. Reports do not ask
+          who you are. A Nuskha reviewer reads each report and can revoke the
+          link straight away.
+        </p>
+        <h3>Recipes saved on your phone</h3>
+        <p>
+          “Save for the kitchen” keeps a copy of a recipe and its photos in this
+          browser so it opens with no signal. The video is not saved. Signing
+          out, or deleting your account from this device, removes the saved
+          copies.
+        </p>
         <h3>Questions about a recipe</h3>
         <p>
           When you ask a question about a recipe, Nuskha answers from that

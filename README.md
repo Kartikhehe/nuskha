@@ -22,6 +22,8 @@ Recipes passed down by watching are lost when the cook is no longer at the stove
 - **Ranges, not false precision.** A measure is dashed while it is an estimate, dotted when it comes from her learned measures, and solid when the family or the cook confirms it.
 - **Pucho Dadi, by voice.** Open questions go to the cook as a link. She hears each one in Hindi (Amazon Polly), answers by pressing one button, and the answer is transcribed, screened and filed into the recipe, with her recording attached.
 - **The family’s measuring dictionary.** Confirmed amounts teach Nuskha what _her_ katori and _her_ thoda sa mean, per cook, and later recordings use them.
+- **A cookbook you can print.** Each family gets “{Family} ki Rasoi” as an A5 book: one recipe per spread, her ready-cue photos, and a QR code on every step that opens the video at that second. [Try it on the sample](https://main.d1q286iu511dmk.amplifyapp.com/sample/book/).
+- **Made for a real kitchen.** “Save for the kitchen” keeps a recipe and its photos on the phone, so it opens with no signal. Family links blur every face in the shared photos (Amazon Rekognition) and can last 7 days, 30 days or until revoked.
 
 <p align="center"><img src="docs/timeline.gif" alt="Selecting a moment on the evidence timeline plays the recording at that second and shows what was done and seen." width="820"></p>
 
@@ -47,6 +49,7 @@ flowchart LR
   SA --> TR2[Transcribe] --> G2[Guardrails] --> AG2[Strands agent: file the answer] --> DDB
   AppSync --> Polly[Polly Kajal: read aloud]
   AppSync --> Ask[Nova: ask the recipe]
+  AppSync --> Rek[Rekognition: find faces to blur on family links]
   Budget[AWS Budgets] --> SNS --> Pause[Lambda: pause processing via SSM]
   SF --> CW[CloudWatch dashboard + alarms]
 ```
@@ -64,6 +67,7 @@ flowchart LR
 | Strands Agents                | Tool-using agents: frame looks, cue capture, the cook’s dictionary and a single answer tool.     |
 | Bedrock Guardrails            | Screen speech, voice answers and questions for prompt attacks before they reach a model.         |
 | Amazon Polly                  | Read questions to the cook and steps to the family in a Hindi voice (Kajal, neural).             |
+| Amazon Rekognition            | Find faces in every photo of a family link so they are pixelated before anyone else sees them.   |
 | Budgets, SNS, SSM, CloudWatch | Pause new processing past the budget; dashboard of stages, cost per recipe and guardrail blocks. |
 
 ## How the hard part works
@@ -77,11 +81,11 @@ flowchart LR
 - **Cost per recipe, measured.** Every run records its own cost from tokens, transcription seconds, frame minutes and state transitions. Four live runs of a 4½-minute recording cost $0.112–$0.147, average **$0.126 (₹11.66)**.
 - **End to end, live.** `scripts/check-voice.mts` uploads, processes, asks, reads aloud, answers by voice as a signed-out guest and confirms the merge. A Hindi voice answer on the hosted page (“लगभग दो कप डालते हैं, ज़्यादा नहीं”) became _beet = 2 cups, confirmed by the cook_ plus a step note.
 - **Accuracy.** The evaluation harness (`npm run eval`) compares estimates with quantities weighed during filming. The licensed sample has no spoken measures, so the table waits for a measured family recording; see [eval/README.md](eval/README.md).
-- **Quality gates.** 65 unit tests, 16 browser tests including axe WCAG 2 A/AA scans in both themes, and a live three-account authorization test.
+- **Quality gates.** 69 unit tests, 22 browser tests including axe WCAG 2 A/AA scans in both themes and an offline reload, a live three-account authorization test, and a live face-blur and reports check.
 
 ## Security and privacy
 
-Consent is asked per purpose before every upload (make the recipe, share with the family, keep the original video) in English and Hindi, and stored with its notice version. A recipe can drop only its original video, or be withdrawn and deleted with everything derived from it; an account can be exported or erased. Answer links are hashed 32-byte capabilities that expire after 7 days or 10 answers. The site serves a script policy of `'self'` with no inline scripts.
+Consent is asked per purpose before every upload (make the recipe, share with the family, keep the original video) in English and Hindi, and stored with its notice version. A recipe can drop only its original video, or be withdrawn and deleted with everything derived from it; an account can be exported or erased. Answer links are hashed 32-byte capabilities that expire after 7 days or 10 answers. Family links are hashed the same way; their photos are copies with every detected face pixelated, and the recording goes with a link only if the owner ticks it. Anyone can use “Report this page” on a public recipe; reviewers in a Cognito `admins` group see reports at `/app/admin` and can revoke the link in one step. The site serves a script policy of `'self'` with no inline scripts.
 
 Details: [threat model](docs/THREAT_MODEL.md) · [deployment controls](docs/SECURITY.md) · [release audit](docs/GAP_REPORT.md).
 
@@ -122,6 +126,13 @@ Checks and release:
 npm run lint && npm run typecheck && npm test && npm run build && npm run smoke
 node scripts/deploy-hosting.mjs                             # static site to Amplify Hosting
 npx tsx scripts/check-voice.mts                             # live end-to-end check (disposable account)
+FACE_JPEG=portrait.jpg API_FUNCTION=<api lambda> npx tsx scripts/check-share-reports.mts  # face blur + reports, live
+```
+
+To review reports, add yourself to the `admins` group once (the group is created by the backend):
+
+```sh
+aws cognito-idp admin-add-user-to-group --user-pool-id <pool id from amplify_outputs.json> --username <your Cognito username> --group-name admins
 ```
 
 `npx tsx scripts/create-test-users.ts --sandbox` creates disposable accounts in `.qa/` (never committed). `RUN_AUTHZ=1 npx vitest run tests/security/authz.spec.ts` runs the three-account authorization test. Set `ALERT_EMAIL` before deploying to receive budget and failure alarms. Each feature can be turned off with `NEXT_PUBLIC_<NAME>=off`; see `src/config/features.ts`.
@@ -136,4 +147,4 @@ Application code and illustrations are MIT licensed. Fonts: Fraunces, Manrope, M
 
 ## What’s next
 
-A printable family cookbook with QR codes that play the cook’s voice, face-blurred share images, an offline Cook Mode, more Indian languages through Transcribe, and malware scanning of uploads with GuardDuty.
+More Indian languages through Transcribe, blurring faces in shared video as well as photos, malware scanning of uploads with GuardDuty, and syncing edits made offline.
