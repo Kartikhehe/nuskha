@@ -1,0 +1,121 @@
+/* The cook's answer page: large type, large targets, one thing at a time. */
+.pucho-page {
+  max-width: 640px;
+  margin: 0 auto;
+  padding: 24px 5% 60px;
+  font-size: 22px;
+  line-height: 1.55;
+}
+.pucho-page h1 {
+  font-size: clamp(40px, 9vw, 60px);
+  margin-bottom: 8px;
+}
+.pucho-top {
+  display: flex;
+  justify-content: flex-end;
+}
+.pucho-toggle {
+  background: transparent;
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+  color: var(--ink);
+  padding: 10px 16px;
+  font-size: 18px;
+  min-height: 52px;
+}
+.pucho-intro {
+  color: var(--muted);
+}
+.pucho-card {
+  display: grid;
+  gap: 22px;
+  justify-items: center;
+  text-align: center;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  padding: 28px 22px;
+  margin-top: 22px;
+}
+.pucho-card.done {
+  color: var(--elaichi-ink);
+}
+.pucho-count {
+  margin: 0;
+  color: var(--muted);
+  font-size: 18px;
+}
+.pucho-question {
+  font: 600 clamp(30px, 7vw, 40px) / 1.3 var(--display);
+  margin: 0;
+}
+[lang="hi"] .pucho-question {
+  font-family: "Tiro Devanagari Hindi", serif;
+  font-weight: 400;
+}
+.pucho-big {
+  font-size: 28px;
+  margin: 0;
+}
+.pucho-listen,
+.pucho-small,
+.pucho-next {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 64px;
+  padding: 12px 24px;
+  border-radius: 14px;
+  font-size: 22px;
+  font-weight: 700;
+  border: 2px solid var(--rule);
+  background: transparent;
+  color: var(--ink);
+}
+.pucho-next {
+  background: var(--gajar-fill);
+  border-color: var(--gajar-fill);
+  color: var(--on-gajar);
+}
+.pucho-mic {
+  width: min(78vw, 260px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  border: 0;
+  background: var(--gajar-fill);
+  color: var(--on-gajar);
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 10px;
+  font-size: 26px;
+  font-weight: 700;
+  box-shadow: 0 10px 30px var(--shadow);
+}
+.pucho-mic.live {
+  background: var(--chilli);
+  animation: pucho-pulse 1.4s ease-in-out infinite;
+}
+.pucho-mic small {
+  font-size: 18px;
+  opacity: 0.9;
+}
+@keyframes pucho-pulse {
+  50% {
+    box-shadow: 0 0 0 18px #b3261e33;
+  }
+}
+.pucho-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  justify-content: center;
+}
+.pucho-error {
+  color: var(--chilli);
+  font-size: 20px;
+}
+.pucho-page button:focus-visible {
+  outline: 4px solid var(--focus);
+  outline-offset: 4px;
+}

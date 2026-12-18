@@ -23,7 +23,7 @@ const aws = (...args) =>
       { encoding: "utf8" },
     ),
   );
-const rules = ["recipe", "r"].flatMap((prefix) =>
+const rules = ["recipe", "r", "pucho"].flatMap((prefix) =>
   ["/<key>/", "/<key>"].map((suffix) => ({
     source: "/" + prefix + suffix,
     target: "/" + prefix + "/view/index.html",
@@ -36,6 +36,13 @@ rules.unshift(
     target: "/app/r/view/timeline/index.html",
     status: "200",
   })),
+  ...["/app/family/<key>/dictionary/", "/app/family/<key>/dictionary"].map(
+    (source) => ({
+      source,
+      target: "/app/family/view/dictionary/index.html",
+      status: "200",
+    }),
+  ),
 );
 const headers =
   "customHeaders:\n  - pattern: '**/*'\n    headers:\n" +

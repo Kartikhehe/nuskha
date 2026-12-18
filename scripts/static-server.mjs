@@ -16,6 +16,8 @@ const mime = {
   ".mp4": "video/mp4",
   ".webm": "video/webm",
   ".vtt": "text/vtt",
+  ".mp3": "audio/mpeg",
+  ".webmanifest": "application/manifest+json",
 };
 const server = http.createServer(async (req, res) => {
   try {
@@ -25,6 +27,9 @@ const server = http.createServer(async (req, res) => {
     if (/^\/r\/[\w-]+\/?$/.test(name)) name = "/r/view/";
     if (/^\/app\/r\/[\w-]+\/timeline\/?$/.test(name))
       name = "/app/r/view/timeline/";
+    if (/^\/pucho\/[\w-]+\/?$/.test(name)) name = "/pucho/view/";
+    if (/^\/app\/family\/[\w-]+\/dictionary\/?$/.test(name))
+      name = "/app/family/view/dictionary/";
     let file = path.resolve(root, "." + name);
     if (file !== root && !file.startsWith(root + path.sep)) throw Error();
     if ((await stat(file)).isDirectory()) file = path.join(file, "index.html");
