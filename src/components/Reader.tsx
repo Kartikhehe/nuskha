@@ -92,12 +92,21 @@ export function Reader({
       : []),
     ...(history ? [["history", "History"] as [Tab, string]] : []),
   ];
+  // A real frame as the poster, so the player is never a blank box.
+  const posterKey = doc.steps
+    .flatMap((s) => s.evidence ?? [])
+    .find((e) => e.kind === "frame" && book.images[e.frameKey]);
   const video = book.video ? (
     <video
       ref={player}
       controls
       crossOrigin="anonymous"
       preload="metadata"
+      poster={
+        posterKey?.kind === "frame"
+          ? book.images[posterKey.frameKey]
+          : undefined
+      }
       playsInline
       src={book.video}
       onTimeUpdate={() => {

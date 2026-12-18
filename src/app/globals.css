@@ -278,6 +278,14 @@ h3 {
   border-bottom: 1px solid var(--rule);
   padding: 4px 0;
 }
+button.text-link {
+  background: none;
+  border: 0;
+  border-bottom: 1px solid var(--rule);
+  border-radius: 0;
+  color: var(--ink);
+  min-height: 32px;
+}
 .cover {
   margin: 0;
   padding: 11px 11px 0;

@@ -21,7 +21,7 @@ const LANE_HELP: Record<Lane, string> = {
   Done: "what her hands did",
   Seen: "frames used as evidence",
 };
-const PAD_LEFT = 96,
+const PAD_LEFT = 136,
   PAD_RIGHT = 28,
   HEIGHT = 290;
 
