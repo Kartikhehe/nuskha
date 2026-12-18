@@ -1,0 +1,260 @@
+/* Recording coach and recording health. Status colours are used as fills
+   behind white or ink text, never as text colour on the page background. */
+.rec-coach,
+.rec-health {
+  --rec-good: #4f7a3a;
+  --rec-fix: #b3261e;
+  --rec-neutral: #e9a23b;
+}
+
+/* Coach */
+.rec-coach {
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--card);
+  margin: 18px 0;
+}
+.rec-coach summary {
+  cursor: pointer;
+  list-style: none;
+  display: grid;
+  gap: 6px;
+  padding: 20px 52px 20px 24px;
+  position: relative;
+}
+.rec-coach summary::-webkit-details-marker {
+  display: none;
+}
+.rec-coach summary::after {
+  content: "+";
+  position: absolute;
+  right: 22px;
+  top: 50%;
+  transform: translateY(-50%);
+  font: 500 26px var(--display);
+  color: var(--gajar);
+}
+.rec-coach[open] summary::after {
+  content: "−";
+}
+.rec-coach summary .eyebrow {
+  margin: 0;
+}
+.rec-coach h2 {
+  font-size: 30px;
+  line-height: 1.15;
+}
+.rec-coach-hint {
+  font-size: 14px;
+}
+.rec-coach-cards {
+  list-style: none;
+  margin: 0;
+  padding: 0 24px 24px;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+.rec-coach-card {
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  padding: 12px 14px 14px;
+}
+.rec-art {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 8 / 5;
+  background: #f2eadb;
+  border-radius: 5px;
+  margin-bottom: 12px;
+}
+.rec-art text {
+  font: 700 9px var(--ui);
+}
+.rec-coach-card h3 {
+  font-size: 19px;
+  line-height: 1.25;
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+.rec-coach-num {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--kesar);
+  color: var(--ink);
+  font: 700 12px var(--ui);
+  letter-spacing: 0;
+  transform: translateY(-2px);
+}
+.rec-coach-card p {
+  margin: 8px 0 0;
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--muted);
+}
+
+/* Health */
+.rec-health {
+  border-left: 6px solid var(--line);
+}
+.rec-health.rec-verdict-good {
+  border-left-color: var(--rec-good);
+}
+.rec-health.rec-verdict-fix {
+  border-left-color: var(--rec-fix);
+}
+.rec-health.rec-verdict-ok {
+  border-left-color: var(--rec-neutral);
+}
+.rec-health h2 {
+  font-size: 26px;
+  line-height: 1.2;
+}
+.rec-health p {
+  margin: 0;
+}
+.rec-health-status {
+  display: grid;
+  gap: 6px;
+  margin: 12px 0 4px;
+}
+.rec-health-status .row {
+  gap: 8px;
+  color: var(--muted);
+}
+.rec-verdict {
+  font-weight: 700;
+}
+.rec-badge,
+.rec-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border-radius: 30px;
+  font-weight: 700;
+  background: var(--line);
+  color: var(--ink);
+}
+.rec-badge {
+  padding: 6px 14px 6px 10px;
+  font-size: 16px;
+}
+.rec-badge svg {
+  width: 20px;
+  height: 20px;
+}
+.rec-verdict-good .rec-badge {
+  background: var(--rec-good);
+  color: #fff;
+}
+.rec-verdict-fix .rec-badge {
+  background: var(--rec-fix);
+  color: #fff;
+}
+.rec-verdict-ok .rec-badge {
+  background: var(--rec-neutral);
+  color: var(--ink);
+}
+.rec-checks {
+  list-style: none;
+  margin: 14px 0 0;
+  padding: 0;
+}
+.rec-check {
+  display: grid;
+  grid-template-columns: 24px 1fr;
+  gap: 12px;
+  padding: 12px 0;
+  border-top: 1px solid var(--line);
+}
+.rec-topic {
+  width: 22px;
+  height: 22px;
+  color: var(--muted);
+  margin-top: 1px;
+}
+.rec-check-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+}
+.rec-pill {
+  padding: 2px 9px 2px 6px;
+  font-size: 12px;
+}
+.rec-pill svg {
+  width: 14px;
+  height: 14px;
+}
+.rec-good .rec-pill {
+  background: var(--rec-good);
+  color: #fff;
+}
+.rec-fix .rec-pill {
+  background: var(--rec-fix);
+  color: #fff;
+}
+.rec-skipped .rec-pill {
+  background: var(--rec-neutral);
+  color: var(--ink);
+}
+.rec-advice {
+  margin-top: 3px;
+  font-size: 14px;
+  line-height: 1.55;
+  color: var(--muted);
+}
+.rec-fix .rec-advice {
+  color: var(--ink);
+}
+.rec-private {
+  margin-top: 10px;
+}
+.rec-spin {
+  width: 18px;
+  height: 18px;
+  animation: rec-spin 1s linear infinite;
+}
+@keyframes rec-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (max-width: 760px) {
+  .rec-coach-cards {
+    grid-template-columns: 1fr;
+  }
+  .rec-coach-card {
+    display: grid;
+    grid-template-columns: 112px 1fr;
+    gap: 0 14px;
+    align-items: start;
+  }
+  .rec-coach-card .rec-art {
+    grid-row: span 2;
+    margin: 0;
+  }
+  .rec-coach-card p {
+    margin-top: 4px;
+  }
+  .rec-coach summary {
+    padding: 16px 48px 16px 18px;
+  }
+  .rec-coach-cards {
+    padding: 0 18px 18px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rec-spin {
+    animation: none;
+  }
+}
