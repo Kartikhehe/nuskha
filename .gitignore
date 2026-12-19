@@ -22,3 +22,7 @@ public/.sample-*/
 .sample-release-lock/
 
 .qa/
+
+# Demo film: working files and the rendered video (upload it, don't commit it)
+video/build/
+submission/video/*.mp4
