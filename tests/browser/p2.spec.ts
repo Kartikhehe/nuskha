@@ -54,7 +54,11 @@ test("the reviewer page asks a signed-out visitor to sign in", async ({
   await expect(
     page.getByRole("heading", { name: "Reported pages" }),
   ).toHaveCount(0);
-  await expect(page.getByText(/sign in|email/i).first()).toBeVisible();
+  // Without a deployed backend (as in CI) the gate says the service is
+  // unavailable instead of showing the sign-in form; neither shows reports.
+  await expect(
+    page.getByText(/sign in|email|notebook service is unavailable/i).first(),
+  ).toBeVisible();
 });
 
 test("the sample opens with no connection after one visit", async ({
