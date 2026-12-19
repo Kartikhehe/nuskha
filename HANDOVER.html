@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nuskha: handover</title>
+<style>
+  :root { --ink:#2b2118; --soft:#6b5a4a; --line:#e8dccb; --bg:#fffaf2; --kesar:#d9822b; --ok:#2f7d4f; --wait:#b7791f; --no:#b23a3a; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif; }
+  main { max-width:860px; margin:0 auto; padding:32px 20px 64px; }
+  h1 { font-size:30px; margin:0 0 4px; }
+  h2 { font-size:21px; margin:40px 0 10px; padding-top:14px; border-top:2px solid var(--line); }
+  h3 { font-size:17px; margin:22px 0 6px; }
+  p, li { max-width:72ch; }
+  .sub { color:var(--soft); margin:0 0 18px; }
+  .deadline { background:#fff; border:2px solid var(--kesar); border-radius:10px; padding:12px 16px; font-weight:600; }
+  table { width:100%; border-collapse:collapse; margin:10px 0; background:#fff; border:1px solid var(--line); border-radius:8px; overflow:hidden; font-size:15px; }
+  th, td { text-align:left; vertical-align:top; padding:8px 10px; border-bottom:1px solid var(--line); }
+  th { background:#f6ecdd; font-size:13px; text-transform:uppercase; letter-spacing:.03em; color:var(--soft); }
+  tr:last-child td { border-bottom:0; }
+  .s { white-space:nowrap; font-weight:600; }
+  .ok { color:var(--ok); } .wait { color:var(--wait); } .no { color:var(--no); }
+  code { background:#f3e8d6; padding:1px 5px; border-radius:4px; font-size:14px; word-break:break-word; }
+  pre { background:#2b2118; color:#fbefdc; padding:12px 14px; border-radius:8px; overflow-x:auto; font-size:14px; }
+  pre code { background:none; padding:0; color:inherit; }
+  ol li, ul li { margin:4px 0; }
+  .box { background:#fff; border:1px solid var(--line); border-left:4px solid var(--kesar); border-radius:8px; padding:10px 14px; margin:12px 0; }
+  .warn { border-left-color:var(--no); }
+  .checks li { list-style:none; margin-left:-20px; }
+  .checks li::before { content:"☐  "; color:var(--kesar); }
+  a { color:#a3561a; }
+</style>
+</head>
+<body>
+<main>
+
+<h1>Nuskha: handover</h1>
+<p class="sub">For the teammate taking over. Read top to bottom once; it takes about 10 minutes.</p>
+
+<p class="deadline">Deadline: Sunday 20 December 2026, 11:59 pm IST (WeMakeDevs × AWS “Winter Hacks”, problem statement “Andaaz Se”). Do not start new features. Finish the submission first.</p>
+
+<h2>1. What the submission needs</h2>
+
+<table>
+<tr><th>Item</th><th>Status</th><th>What to do</th></tr>
+<tr><td>Demo video</td><td class="s ok">Ready</td><td><code>submission/video/nuskha-demo.mp4</code> (2:28, 1080p). Upload it to YouTube (steps in section 3).</td></tr>
+<tr><td>Voiceover</td><td class="s ok">Done</td><td>Already inside the video: an Indian‑English narrator voice. You don't need to record anything. The words are in <code>submission/video/narration.txt</code>.</td></tr>
+<tr><td>Subtitles</td><td class="s ok">Ready</td><td><code>submission/video/nuskha-demo.srt</code>. Add it on YouTube under Subtitles.</td></tr>
+<tr><td>Thumbnail</td><td class="s ok">Ready</td><td><code>video/thumbnail.png</code>. Set it as the YouTube thumbnail.</td></tr>
+<tr><td>Writeup</td><td class="s wait">2 blanks</td><td><code>submission/WRITEUP.md</code>: replace <code>YOUTUBE URL</code> with the link, and fix the line that says <code>RESULTS PENDING</code> (section 3, step 4).</td></tr>
+<tr><td>Portal text</td><td class="s ok">Ready</td><td><code>submission/PORTAL_TEXT.md</code>: name, tagline, short and long description, AWS services. Copy and paste into the portal.</td></tr>
+<tr><td>Links</td><td class="s wait">1 blank</td><td><code>submission/LINKS.md</code>: add the YouTube link.</td></tr>
+<tr><td>Screenshots</td><td class="s ok">16 ready</td><td><code>submission/screenshots/</code>. Numbers 13 and 15 are missing because they need Dadi's recording. It's fine to submit without them.</td></tr>
+<tr><td>Real family recording (Dadi)</td><td class="s no">Missing</td><td>Optional, but it's the single biggest improvement. See section 6.</td></tr>
+<tr><td>Accuracy numbers</td><td class="s no">Missing</td><td>These need Dadi's recording with weighed amounts. Without it, write the honest line from section 3.</td></tr>
+<tr><td>Alarm email</td><td class="s no">Not set</td><td>Optional. Budget and failure alarms currently email nobody. Needs AWS access (section 7).</td></tr>
+<tr><td>API keys</td><td class="s ok">None needed</td><td>No OpenAI or other paid keys. All AI runs inside the AWS account (Amazon Bedrock). The narrator voice tool needs no key.</td></tr>
+</table>
+
+<h3>What you need from Kartik</h3>
+<table>
+<tr><th>Access</th><th>Needed for</th></tr>
+<tr><td>Hackathon portal login (team account)</td><td>Submitting. <b>Must have.</b></td></tr>
+<tr><td>A YouTube account</td><td>Uploading the video. <b>Must have.</b></td></tr>
+<tr><td>Demo account login for the app (email + password)</td><td>Testing the signed-in parts, uploading Dadi's video, rebuilding the film. Get it privately, never in the repo, chat groups or screenshots.</td></tr>
+<tr><td>GitHub collaborator access on <a href="https://github.com/Kartikhehe/nuskha">Kartikhehe/nuskha</a></td><td>Only if you will push changes.</td></tr>
+<tr><td>AWS access (account in region us-east-1)</td><td>Only for changing the backend, redeploying the site, the alarm email, or the accuracy script. Not needed to test the site or submit.</td></tr>
+</table>
+
+<h2>2. What Nuskha is, in 4 lines</h2>
+<p>Indian grandmothers cook by <i>andaaz</i>: “thoda sa ghee”, “until the colour changes”. Families film them, but nobody can cook from the video because the amounts are never said.</p>
+<p>Nuskha takes a cooking video and returns a recipe where <b>every line shows its proof</b>: the second in the video, what she said, and the frame. Amounts it can see are written as ranges. Amounts it can't see become <b>questions for the cook</b>.</p>
+<p>The family sends her a WhatsApp link. She needs no app or account: the page reads each question aloud in Hindi, she presses one big button and answers by voice, and her answer goes into the recipe marked “confirmed by her voice”.</p>
+<p>Built fully on AWS: Bedrock (Nova 2 Lite), Strands agents, Transcribe, Polly, MediaConvert, Step Functions, Rekognition, Guardrails, Cognito, AppSync, DynamoDB, S3, Amplify.</p>
+
+<h3>Where everything is</h3>
+<table>
+<tr><th>What</th><th>Where</th></tr>
+<tr><td>Live app</td><td><a href="https://main.d1q286iu511dmk.amplifyapp.com/">main.d1q286iu511dmk.amplifyapp.com</a></td></tr>
+<tr><td>Public sample recipe (no login)</td><td><a href="https://main.d1q286iu511dmk.amplifyapp.com/sample/">/sample/</a></td></tr>
+<tr><td>Code</td><td><a href="https://github.com/Kartikhehe/nuskha">github.com/Kartikhehe/nuskha</a> (public)</td></tr>
+<tr><td>Video, subtitles, narration</td><td><code>submission/video/</code></td></tr>
+<tr><td>Writeup, portal text, links, checklist</td><td><code>submission/</code></td></tr>
+<tr><td>How the video is made (scripts)</td><td><code>video/</code>, read <code>video/README.md</code></td></tr>
+<tr><td>Project overview and how to run it</td><td><code>README.md</code></td></tr>
+<tr><td>Security notes, threat model, status of every feature</td><td><code>docs/SECURITY.md</code>, <code>docs/THREAT_MODEL.md</code>, <code>docs/GAP_REPORT.md</code></td></tr>
+<tr><td>Turn any feature off</td><td><code>src/config/features.ts</code> (set <code>NEXT_PUBLIC_&lt;NAME&gt;=off</code>)</td></tr>
+</table>
+
+<h2>3. Tonight, step by step (the must‑do list)</h2>
+<ol>
+  <li><b>Watch the video once</b> with sound. Check that “Nuskha”, “Dadi”, “thoda sa” and “agla” sound okay.</li>
+  <li><b>Upload to YouTube:</b> visibility <b>Unlisted</b>, title <code>Nuskha: every thoda sa, measured (Winter Hacks 2026)</code>. Add <code>nuskha-demo.srt</code> under Subtitles and set <code>video/thumbnail.png</code> as the thumbnail.</li>
+  <li><b>Paste the YouTube link</b> into <code>submission/LINKS.md</code> and into <code>submission/WRITEUP.md</code> (replace <code>YOUTUBE URL</code>).</li>
+  <li><b>Fix the accuracy line</b> in <code>WRITEUP.md</code> (under “Results”). If there's no Dadi recording, replace it with something true, for example:<br>
+  <code>- Accuracy against weighed amounts is not measured yet; the harness is ready in eval/ (npm run eval).</code><br>
+  Never make up numbers.</li>
+  <li><b>Check the “Tools used” line</b> at the end of <code>WRITEUP.md</code> against the hackathon rules, and ask Kartik if anything needs to change.</li>
+  <li><b>Open the YouTube link in a signed‑out (incognito) window</b> to make sure it plays.</li>
+  <li><b>Fill the portal</b> using <code>PORTAL_TEXT.md</code>, <code>LINKS.md</code> and <code>WRITEUP.md</code>. Attach screenshots if the portal asks. Submit well before 11:59 pm.</li>
+  <li>Commit and push the edited files (section 7).</li>
+</ol>
+
+<h2>4. Test these once (about 20 minutes)</h2>
+<p>Use a phone and a laptop. Signed‑out tests first.</p>
+<ul class="checks">
+  <li>Home page loads; “How it works” and “About” pages open.</li>
+  <li><code>/sample/</code> loads fast, the video plays, and the credit line (The Daily Vitamin, CC BY 3.0) is visible.</li>
+  <li>On the sample: tap an amount to see its proof; open the timeline; open Cook Mode on a phone and go to the next step.</li>
+  <li>Switch to Hindi, turn on Dadi mode (large text), and switch to the dark theme.</li>
+  <li>Sample cookbook <code>/sample/book/</code>: the print preview looks right.</li>
+  <li>Sign in with the demo account. You should see the recipe shelf and the family “Ghar ki Rasoi”.</li>
+  <li>Open the upload page and check that the consent questions show. <b>Don't process videos just to test:</b> each run costs about ₹12, and each person can start only 3 per day.</li>
+  <li>On a recipe, create a “Pucho” answer link, open it on a phone in incognito, and answer one question by voice. Turn the link off afterwards.</li>
+  <li>Kitchen kit, Ask the recipe, read‑aloud, “Save for the kitchen” (offline): each one opens without errors.</li>
+  <li><b>Don't test “delete my account” on the demo account.</b> Use a new throwaway account for that.</li>
+  <li>The YouTube video plays signed out and the subtitles show.</li>
+</ul>
+
+<h2>5. Already done (beyond the basic idea)</h2>
+<ul>
+  <li>The full loop works live: upload → recipe with proof → question → voice answer in Hindi → recipe updated.</li>
+  <li>Family spaces with owner, editor and viewer roles, invites, and history; tested so one family can't see another's recipes.</li>
+  <li>Evidence timeline, “not yet / ready” cue photos, kitchen kit sizes, and a per‑cook dictionary of what <i>her</i> “thoda sa” means.</li>
+  <li>Cook Mode with read‑aloud, timers and hands‑free “agla”; Ask the recipe; printable family cookbook with QR codes; offline saving.</li>
+  <li>Hindi interface, Dadi mode, light and dark themes, accessibility checks.</li>
+  <li>Privacy: consent per purpose, delete the original or everything, account export and erase, faces blurred in shared photos, report a page with a reviewer page, expiring links.</li>
+  <li>Safety: Guardrails screening, upload checks, daily limits, a budget that pauses processing, strict security headers.</li>
+  <li>The real cost of each recipe is measured: about ₹11.66 ($0.126) per recipe over 4 live runs.</li>
+  <li>Tests run automatically on GitHub on every push (all green), plus the 2:28 demo film with subtitles.</li>
+</ul>
+
+<h2>6. To make it a better entry (best first)</h2>
+<ol>
+  <li><b>A real Dadi recording.</b> The whole story is about her, and right now the demo uses a licensed juice video with music and no speech. With her video you get: a real Hindi voice answer, the dictionary filled in, screenshots 13 and 15, real accuracy numbers, and the “family cut” of the film that opens on her.</li>
+  <li><b>Accuracy numbers</b> from that recording (judges like a measured result).</li>
+  <li>Retake screenshot 14 on her recipe (it shows the sample's cook as “Creator”) and screenshot 10 (taken before the tabbed recipe page).</li>
+  <li>Set the alarm email.</li>
+</ol>
+<div class="box"><b>Only if there's enough time:</b> the Dadi path takes about 2–3 hours, and a family member must film and agree. If it's late, submit what's ready. The sample version is complete and honest.</div>
+
+<h3>Adding Dadi's data, step by step</h3>
+<ol>
+  <li>Get her permission. Film her making one dish (under 10 minutes, under 500 MB). Keep a kitchen scale nearby and <b>weigh each amount before it goes in</b>, without changing how she cooks. Write down her exact words for each amount. Full guide: <code>eval/README.md</code>.</li>
+  <li>Sign in with the demo account, upload the video, and tick the consent boxes. Processing takes about 1.5 minutes.</li>
+  <li>Open the recipe, create a Pucho link, and send it to her on WhatsApp. She answers 2–3 questions by voice. Check the answers show up in the recipe.</li>
+  <li>Copy <code>eval/ground-truth.example.json</code> to <code>eval/private/ground-truth.json</code> and fill in your weighed amounts. Run <code>npm run eval -- --recipe &lt;recipe id&gt; --truth eval/private/ground-truth.json</code> (this needs AWS access). Put the numbers in the writeup's “Results”.</li>
+  <li>Family cut of the film: put her video in <code>demo-assets/</code>, create <code>demo-assets/dadi.json</code>, and run the 3 commands in <code>video/README.md</code>. This needs a Mac or PC with Chrome, ffmpeg, Python with <code>pip install edge-tts</code>, and the demo login.</li>
+</ol>
+<div class="box warn">Her video, the truth file with family names, and any passwords stay off GitHub. <code>demo-assets/</code>, <code>eval/private/</code> and <code>.qa/</code> are already ignored by git.</div>
+
+<h2>7. Not done (and that's fine to say)</h2>
+<ul>
+  <li>No Dadi recording yet, so no real accuracy numbers, Hindi dictionary or screenshots 13 and 15.</li>
+  <li>The alarm email isn't set, so alarms fire but email nobody.</li>
+  <li>GuardDuty malware scanning and the WAF firewall are off on purpose (they cost money; Kartik's call). Passkey login is off. The writeup and video don't claim them.</li>
+  <li>The email one‑time‑code login hasn't been tested with a real inbox (password login works).</li>
+  <li>The backend is a test (“sandbox”) environment, not a separate production one. That's fine for judging.</li>
+</ul>
+
+<h2>8. Running the code (only if you change something)</h2>
+<p>You need Node 22, npm, Git, and Chrome for the browser tests.</p>
+<pre><code>git clone https://github.com/Kartikhehe/nuskha.git &amp;&amp; cd nuskha
+npm ci
+npx playwright install chromium
+npm run lint &amp;&amp; npm run typecheck &amp;&amp; npm test &amp;&amp; npm run build &amp;&amp; npm run smoke   # all must pass
+npm run dev                                                                       # local site</code></pre>
+<p>Without AWS access, the local site runs with only the public sample. With AWS access, first get the backend settings file:</p>
+<pre><code>npx ampx generate outputs --stack amplify-nuskha-nuskha-sandbox-a5c5dc3f12 --profile &lt;your aws profile&gt;</code></pre>
+<p><b>Important:</b> pushing to GitHub runs the tests but <b>does not update the live site</b>. The live site is updated with <code>node scripts/deploy-hosting.mjs</code>, and the backend with <code>AWS_REGION=us-east-1 npx ampx sandbox --once --identifier nuskha</code> (set <code>ALERT_EMAIL=you@example.com</code> first to add the alarm email). Both need AWS access. Don't redeploy on the last day unless something is broken.</p>
+
+<h3>House rules</h3>
+<ul>
+  <li>Never commit passwords, emails, tokens, <code>.qa/</code>, <code>amplify_outputs.json</code>, <code>public/aws-config.json</code> or family videos.</li>
+  <li>Never put made‑up numbers, users or reviews anywhere. Every claim must be true on the live site.</li>
+  <li>One change per commit. Run the five checks before pushing.</li>
+  <li>If something works, don't touch it today.</li>
+</ul>
+
+</main>
+</body>
+</html>
