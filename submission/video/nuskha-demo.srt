@@ -1,0 +1,159 @@
+1
+00:00:00,450 --> 00:00:06,482
+Ask Dadi how much ghee goes in, and she
+will smile and say: thoda sa.
+
+2
+00:00:06,483 --> 00:00:11,249
+Every winter break, families
+gather around one kitchen.
+
+3
+00:00:11,250 --> 00:00:13,723
+Dadi never measures.
+
+4
+00:00:13,724 --> 00:00:15,924
+Her hands just know.
+
+5
+00:00:15,925 --> 00:00:19,505
+Next winter, you'll be cooking it alone.
+
+6
+00:00:19,550 --> 00:00:25,261
+Nuskha turns one video of a family cook
+into a recipe anyone can follow,
+
+7
+00:00:25,262 --> 00:00:27,216
+without losing her voice.
+
+8
+00:00:27,217 --> 00:00:29,952
+Record her on your phone.
+
+9
+00:00:29,953 --> 00:00:35,408
+Nuskha checks the recording on the
+device, and asks for consent first.
+
+10
+00:00:35,409 --> 00:00:39,538
+Then AWS takes over: the video
+goes privately to S3,
+
+11
+00:00:39,539 --> 00:00:46,051
+and Step Functions runs Transcribe for Hindi
+and English, MediaConvert for frames,
+
+12
+00:00:46,052 --> 00:00:49,706
+and Amazon Nova on Bedrock to
+watch the hands.
+
+13
+00:00:49,750 --> 00:00:55,393
+An agent built with Strands Agents lines up
+what was said, what was done,
+
+14
+00:00:55,394 --> 00:00:57,199
+and what the camera saw.
+
+15
+00:00:57,200 --> 00:01:02,667
+Each amount becomes an honest range, linked
+to the moment that proves it.
+
+16
+00:01:02,668 --> 00:01:06,509
+Tap a thread, and the video
+jumps right there.
+
+17
+00:01:06,517 --> 00:01:11,400
+The cook's cues become pictures:
+not yet, and ready.
+
+18
+00:01:11,401 --> 00:01:15,529
+And every step keeps its own clip
+from the recording.
+
+19
+00:01:15,550 --> 00:01:20,238
+Anything the camera couldn't settle
+becomes a question for the cook.
+
+20
+00:01:20,239 --> 00:01:25,043
+She gets a link on WhatsApp: no
+app, no password.
+
+21
+00:01:25,044 --> 00:01:31,345
+She hears it in Hindi, presses one big
+button, and answers in her own voice.
+
+22
+00:01:31,346 --> 00:01:35,449
+Her answer is screened and
+written into the recipe.
+
+23
+00:01:35,450 --> 00:01:38,777
+Set up your family's katori
+and spoons once,
+
+24
+00:01:38,778 --> 00:01:43,719
+and every confirmed answer teaches
+Nuskha the cook's own measures.
+
+25
+00:01:43,720 --> 00:01:48,654
+Cook Mode reads each step aloud in
+Hindi with Amazon Polly.
+
+26
+00:01:48,655 --> 00:01:52,316
+Set a timer, and just say agla.
+
+27
+00:01:52,317 --> 00:01:57,364
+Built for families, and built safely:
+Cognito email codes, owner,
+
+28
+00:01:57,365 --> 00:02:02,722
+editor and viewer roles, Bedrock
+Guardrails against prompt injection,
+
+29
+00:02:02,723 --> 00:02:07,582
+faces blurred on shared links, and
+delete everything, any time.
+
+30
+00:02:07,583 --> 00:02:13,951
+It all runs on AWS, at a measured cost of
+about twelve rupees a recipe.
+
+31
+00:02:13,952 --> 00:02:18,274
+Families already pay to keep
+their elders' stories.
+
+32
+00:02:18,275 --> 00:02:21,204
+Nuskha keeps their recipes.
+
+33
+00:02:21,250 --> 00:02:22,852
+Nuskha.
+
+34
+00:02:22,853 --> 00:02:26,447
+So Dadi's recipes outlive the winter.

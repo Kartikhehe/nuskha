@@ -67,7 +67,7 @@ for (const s of scenes) {
     s.kind === "dadi" && fam
       ? { file: "dadi.mp4", from: F(fam.open.from), dur: F(fam.open.to - fam.open.from), caption: fam.open.caption, words: fam.open.words }
       : undefined;
-  let secs = n ? lead + n.seconds + tail : 0;
+  let secs = n ? lead + n.spoken + tail : 0;
   if (dadi) secs = dadi.dur / fps + 1.1;
   if (s.kind === "outro") secs += 2.2;
   const dur = F(Math.max(s.min ?? 0, secs));
@@ -141,7 +141,8 @@ const plan: Plan = {
   site: site_url,
   repo: repo_url,
   credit: "Sample recording: “Beet Carrot Apple Ginger Juice”, The Daily Vitamin, CC BY 3.0",
-  thumb: { image: "thumb.jpg" },
+  // The sample's blender carries a brand name; the chalkboard side does not.
+  thumb: { image: "thumb.jpg", position: fam ? "center" : "100% center" },
 };
 writeFileSync(join(build, "plan.json"), JSON.stringify(plan, null, 2));
 console.info(cut + " cut: " + (at / fps).toFixed(1) + " s planned");
@@ -184,6 +185,9 @@ for (const s of planned) {
   const n = narration[s.id];
   if (s.audio && n) for (const c of n.cues) for (const p of pieces(c)) subs.push({ start: t0 + lead + p.start, end: t0 + lead + p.end, text: p.text });
 }
+// Spoken cues can overlap by a few milliseconds; players show one at a time.
+subs.sort((a, b) => a.start - b.start);
+for (let i = 0; i + 1 < subs.length; i++) subs[i].end = Math.min(subs[i].end, subs[i + 1].start - 0.001);
 writeFileSync(
   join(out, "nuskha-demo.srt"),
   subs.map((c, i) => `${i + 1}\n${stamp(c.start)} --> ${stamp(c.end)}\n${wrap(c.text)}\n`).join("\n"),
@@ -205,10 +209,23 @@ writeFileSync(
 
 const serveUrl = await bundle({ entryPoint: join(here, "remotion/index.ts"), publicDir: pub });
 const inputProps = { plan };
-const film = await selectComposition({ serveUrl, id: "Film", inputProps });
+// Remotion's own headless shell can fail to load its ICU data on macOS; the
+// installed Chrome (CHROME_PATH) renders the same frames.
+const browser = process.env.CHROME_PATH
+  ? { browserExecutable: process.env.CHROME_PATH, chromeMode: "chrome-for-testing" as const }
+  : {};
+const thumbOnly = process.env.THUMB_ONLY === "1";
+const thumb = await selectComposition({ serveUrl, id: "Thumb", inputProps, ...browser });
+await renderStill({ composition: thumb, serveUrl, output: join(here, "thumbnail.png"), inputProps, ...browser });
+if (thumbOnly) {
+  console.info("Wrote video/thumbnail.png");
+  process.exit(0);
+}
+const film = await selectComposition({ serveUrl, id: "Film", inputProps, ...browser });
 const raw = join(build, "film-raw.mp4");
 let shown = -1;
 await renderMedia({
+  ...browser,
   composition: film,
   serveUrl,
   codec: "h264",
@@ -225,8 +242,6 @@ await renderMedia({
     if (p !== shown) console.info("rendering " + p * 10 + "%"), (shown = p);
   },
 });
-const thumb = await selectComposition({ serveUrl, id: "Thumb", inputProps });
-await renderStill({ composition: thumb, serveUrl, output: join(here, "thumbnail.png"), inputProps });
 
 /* ---------- sound: −14 LUFS, peaks under −1 dBTP ---------- */
 

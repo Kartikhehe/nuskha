@@ -55,7 +55,7 @@ export const scenes: Scene[] = [
         "Ask Dadi how much ghee goes in, and she will smile and say: thoda sa.",
     },
     type: ["थोड़ा सा घी…", "How much is *thoda sa*?"],
-    min: 7,
+    min: 6,
   },
   {
     id: "02-winter",

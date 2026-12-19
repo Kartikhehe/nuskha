@@ -462,7 +462,7 @@ export function Thumb({ plan }: { plan: Plan }) {
     <AbsoluteFill style={{ background: angithi.paper, flexDirection: "row" }}>
       <Img
         src={staticFile(plan.thumb.image)}
-        style={{ width: 640, height: 720, objectFit: "cover", filter: "saturate(1.08)" }}
+        style={{ width: 640, height: 720, objectFit: "cover", objectPosition: plan.thumb.position, filter: "saturate(1.08)" }}
       />
       <div
         style={{

@@ -37,5 +37,6 @@ export type Plan = {
   site: string;
   repo: string;
   credit: string;
-  thumb: { image: string };
+  /** Thumbnail photo and the part of it to show (CSS object-position). */
+  thumb: { image: string; position: string };
 };

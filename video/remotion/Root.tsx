@@ -11,7 +11,7 @@ const empty: Plan = {
   site: "",
   repo: "",
   credit: "",
-  thumb: { image: "" },
+  thumb: { image: "", position: "center" },
 };
 
 export function Root() {

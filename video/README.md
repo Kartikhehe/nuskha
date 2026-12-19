@@ -6,7 +6,7 @@ Builds the submission video from the live site, with no hand screen recording.
 cd video && npm ci                 # Remotion, once
 npx tsx narrate.ts                 # narration (edge-tts, en-IN-NeerjaNeural, −4%)
 CHROME_PATH="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" npx tsx capture.ts
-npx tsx render.ts                  # edit, sound levels, subtitles, thumbnail, checks
+CHROME_PATH="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" npx tsx render.ts   # edit, sound, subtitles, thumbnail, checks
 ```
 
 `edge-tts` must be on the PATH (`pip install edge-tts`). Capture signs in as the
@@ -15,7 +15,9 @@ demo owner from `DEMO_EMAIL`/`DEMO_PASSWORD` (environment or `.env.local`), else
 creates (the answer link, invitations) is turned off at the end.
 
 Outputs: `submission/video/nuskha-demo.mp4` (not committed), `nuskha-demo.srt`,
-`narration.txt`, and `video/thumbnail.png`. `render.ts` fails if the film runs
+`narration.txt`, and `video/thumbnail.png`. `THUMB_ONLY=1` renders just the
+thumbnail. With `CHROME_PATH` set, rendering uses the installed Chrome (Remotion's
+own headless shell failed to load its ICU data on this Mac). `render.ts` fails if the film runs
 past 2:55, the loudness is off −14 LUFS, the true peak reaches −1 dBTP, or a
 silence runs longer than 1.2 s.
 

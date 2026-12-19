@@ -3,7 +3,7 @@
  * subtitles. Lines are cached by their text, so only changed lines are
  * spoken again.
  */
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -11,7 +11,10 @@ import { build, mode, pub, seconds } from "./lib";
 import { line, scenes } from "./script";
 
 export type Cue = { start: number; end: number; text: string };
-export type Narration = Record<string, { file: string; seconds: number; cues: Cue[] }>;
+export type Narration = Record<
+  string,
+  { file: string; seconds: number; spoken: number; cues: Cue[] }
+>;
 
 const voices = ["en-IN-NeerjaNeural", "en-IN-PrabhatNeural"];
 const rate = "-4%";
@@ -58,6 +61,17 @@ function speak(text: string, base: string) {
   throw Error("No narration voice is available");
 }
 
+/** When the voice stops: the voice files end with nearly a second of silence. */
+function spokenUntil(file: string, length: number) {
+  const log = spawnSync("ffmpeg", ["-hide_banner", "-i", file, "-af", "silencedetect=noise=-45dB:d=0.1", "-f", "null", "-"]).stderr.toString();
+  const starts = [...log.matchAll(/silence_start: ([\d.]+)/g)].map((m) => Number(m[1]));
+  const ends = [...log.matchAll(/silence_end: ([\d.]+)/g)].map((m) => Number(m[1]));
+  const last = starts.at(-1);
+  return last !== undefined && (ends.length < starts.length || Math.abs(ends.at(-1)! - length) < 0.06)
+    ? last
+    : length;
+}
+
 const cut = mode();
 const out: Narration = {};
 for (const s of scenes) {
@@ -69,9 +83,11 @@ for (const s of scenes) {
     const voice = speak(text, base);
     console.info(s.id + ": spoken by " + voice);
   }
+  const length = seconds(base + ".mp3");
   out[s.id] = {
     file: "audio/" + name + ".mp3",
-    seconds: seconds(base + ".mp3"),
+    seconds: length,
+    spoken: spokenUntil(base + ".mp3", length),
     cues: parseSrt(readFileSync(base + ".srt", "utf8")),
   };
 }

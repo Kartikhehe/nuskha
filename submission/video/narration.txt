@@ -1,0 +1,21 @@
+[0:00] Ask Dadi how much ghee goes in, and she will smile and say: thoda sa.
+
+[0:06] Every winter break, families gather around one kitchen. Dadi never measures. Her hands just know. Next winter, you'll be cooking it alone.
+
+[0:19] Nuskha turns one video of a family cook into a recipe anyone can follow, without losing her voice.
+
+[0:26] Record her on your phone. Nuskha checks the recording on the device, and asks for consent first. Then AWS takes over: the video goes privately to S3, and Step Functions runs Transcribe for Hindi and English, MediaConvert for frames, and Amazon Nova on Bedrock to watch the hands.
+
+[0:49] An agent built with Strands Agents lines up what was said, what was done, and what the camera saw. Each amount becomes an honest range, linked to the moment that proves it. Tap a thread, and the video jumps right there.
+
+[1:06] The cook's cues become pictures: not yet, and ready. And every step keeps its own clip from the recording.
+
+[1:15] Anything the camera couldn't settle becomes a question for the cook. She gets a link on WhatsApp: no app, no password. She hears it in Hindi, presses one big button, and answers in her own voice. Her answer is screened and written into the recipe.
+
+[1:35] Set up your family's katori and spoons once, and every confirmed answer teaches Nuskha the cook's own measures. Cook Mode reads each step aloud in Hindi with Amazon Polly. Set a timer, and just say agla.
+
+[1:51] Built for families, and built safely: Cognito email codes, owner, editor and viewer roles, Bedrock Guardrails against prompt injection, faces blurred on shared links, and delete everything, any time.
+
+[2:07] It all runs on AWS, at a measured cost of about twelve rupees a recipe. Families already pay to keep their elders' stories. Nuskha keeps their recipes.
+
+[2:20] Nuskha. So Dadi's recipes outlive the winter.
