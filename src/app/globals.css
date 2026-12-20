@@ -394,6 +394,9 @@ footer .brand {
 footer > span + a {
   margin-left: auto;
 }
+footer a:not(.brand) {
+  padding-block: 4px; /* tap target of at least 24px */
+}
 .page {
   min-height: 71vh;
 }
