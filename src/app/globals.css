@@ -703,9 +703,20 @@ blockquote {
   margin: auto;
   padding: 32px 6%;
 }
+/* The video gives way on short screens so the controls stay in view. */
 .cook-inner video {
-  max-height: 250px;
+  max-height: min(250px, 38vh);
   margin: 20px 0;
+}
+/* Previous / Next stay on screen however tall the step is. */
+.cook-inner .row.cook-nav {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  margin: 16px 0 0;
+  padding: 12px 0 calc(12px + env(safe-area-inset-bottom, 0px));
+  background: var(--paper);
+  border-top: 1px solid var(--line);
 }
 .timeline li {
   margin: 12px 0;
