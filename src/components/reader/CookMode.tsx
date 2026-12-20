@@ -258,7 +258,9 @@ export function CookMode({
             {step + 1 === steps.length ? t("cook.finish") : t("cook.next")}
             <ChevronRight size={16} />
           </button>
-          {Ctor && (
+        </div>
+        {Ctor && (
+          <div className="row">
             <button
               className="secondary row"
               aria-pressed={listening}
@@ -267,8 +269,8 @@ export function CookMode({
               {listening ? <MicOff size={16} /> : <Mic size={16} />}{" "}
               {t("cook.listen")}
             </button>
-          )}
-        </div>
+          </div>
+        )}
         <p role="status" aria-live="polite">
           {notice}
         </p>

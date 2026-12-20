@@ -394,6 +394,9 @@ footer .brand {
 footer > span + a {
   margin-left: auto;
 }
+footer a:not(.brand) {
+  padding-block: 4px; /* tap target of at least 24px */
+}
 .page {
   min-height: 71vh;
 }
@@ -703,9 +706,20 @@ blockquote {
   margin: auto;
   padding: 32px 6%;
 }
+/* The video gives way on short screens so the controls stay in view. */
 .cook-inner video {
-  max-height: 250px;
+  max-height: min(250px, 38vh);
   margin: 20px 0;
+}
+/* Previous / Next stay on screen however tall the step is. */
+.cook-inner .row.cook-nav {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  margin: 16px 0 0;
+  padding: 12px 0 calc(12px + env(safe-area-inset-bottom, 0px));
+  background: var(--paper);
+  border-top: 1px solid var(--line);
 }
 .timeline li {
   margin: 12px 0;
@@ -1007,6 +1021,21 @@ html[data-dadi="on"] .pref-label {
   border-radius: 20px;
   font-size: 12px;
   padding: 1px 8px;
+}
+/* Keep all three tabs on screen on common phone widths (360 to 375px). */
+@media (max-width: 420px) {
+  .tabs {
+    gap: 0;
+  }
+  .tabs button {
+    padding: 12px 10px;
+    gap: 6px;
+  }
+}
+@media (max-width: 340px) {
+  .tabs button {
+    padding-inline: 6px;
+  }
 }
 .notebook-side .player {
   position: sticky;

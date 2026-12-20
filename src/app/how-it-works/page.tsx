@@ -4,6 +4,8 @@ import { RecipeDocSchema } from "@/lib/recipe";
 import { prices } from "@/config/pricing";
 import { measuredAverage } from "@/config/measured";
 
+export const metadata = { title: "How it works" };
+
 async function sampleCost() {
   try {
     const data = z
