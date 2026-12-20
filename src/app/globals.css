@@ -1008,6 +1008,21 @@ html[data-dadi="on"] .pref-label {
   font-size: 12px;
   padding: 1px 8px;
 }
+/* Keep all three tabs on screen on common phone widths (360 to 375px). */
+@media (max-width: 420px) {
+  .tabs {
+    gap: 0;
+  }
+  .tabs button {
+    padding: 12px 10px;
+    gap: 6px;
+  }
+}
+@media (max-width: 340px) {
+  .tabs button {
+    padding-inline: 6px;
+  }
+}
 .notebook-side .player {
   position: sticky;
   top: 8px;
